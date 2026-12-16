@@ -429,3 +429,14 @@ button {
     animation: none;
   }
 }
+
+.hero-metric .caption,
+.metric .caption {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.neg-text {
+  color: var(--rose);
+}

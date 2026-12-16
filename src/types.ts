@@ -36,6 +36,18 @@ export type Asset = {
   amount: number
 }
 
+export type DebtType = 'kredi_karti' | 'kredi' | 'taksit' | 'diger'
+
+export type Debt = {
+  id: string
+  type: DebtType
+  name: string
+  /** Güncel kalan borç (TL) */
+  amount: number
+  /** Son ödeme tarihi (YYYY-MM-DD), opsiyonel */
+  dueDate?: string
+}
+
 export type MarketRates = {
   altinGram: number
   ceyrek: number
@@ -49,6 +61,7 @@ export type MarketRates = {
 export type AppData = {
   entries: FinanceEntry[]
   assets: Asset[]
+  debts: Debt[]
   market: MarketRates
   hideNetWorth: boolean
 }

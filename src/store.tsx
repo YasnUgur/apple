@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { AppData, Asset, FinanceEntry, MarketRates } from './types'
+import type { AppData, Asset, Debt, FinanceEntry, MarketRates } from './types'
 import {
   currentMonthKey,
   loadData,
@@ -16,6 +16,7 @@ import {
   todayKey,
   uid,
   upsertAsset,
+  upsertById,
 } from './storage'
 
 type Store = {
@@ -27,6 +28,9 @@ type Store = {
   addAsset: (a: Omit<Asset, 'id'>) => void
   updateAsset: (a: Asset) => void
   removeAsset: (id: string) => void
+  addDebt: (d: Omit<Debt, 'id'>) => void
+  updateDebt: (d: Debt) => void
+  removeDebt: (id: string) => void
   updateMarket: (m: Partial<MarketRates>) => void
   setMarket: (m: MarketRates) => void
   setHideNetWorth: (v: boolean) => void
@@ -118,6 +122,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, assets: d.assets.filter((x) => x.id !== id) }))
   }, [])
 
+  const addDebt = useCallback((d: Omit<Debt, 'id'>) => {
+    setData((prev) => ({ ...prev, debts: [...prev.debts, { ...d, id: uid() }] }))
+  }, [])
+
+  const updateDebt = useCallback((d: Debt) => {
+    setData((prev) => ({ ...prev, debts: upsertById(prev.debts, d) }))
+  }, [])
+
+  const removeDebt = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, debts: prev.debts.filter((x) => x.id !== id) }))
+  }, [])
+
   const updateMarket = useCallback((m: Partial<MarketRates>) => {
     setData((d) => ({
       ...d,
@@ -147,6 +163,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addAsset,
       updateAsset,
       removeAsset,
+      addDebt,
+      updateDebt,
+      removeDebt,
       updateMarket,
       setMarket,
       setHideNetWorth,
@@ -160,6 +179,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addAsset,
       updateAsset,
       removeAsset,
+      addDebt,
+      updateDebt,
+      removeDebt,
       updateMarket,
       setMarket,
       setHideNetWorth,

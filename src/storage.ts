@@ -1,6 +1,8 @@
 import type {
   AppData,
   Asset,
+  Debt,
+  DebtType,
   FinanceEntry,
   LegacyMonthlyFinance,
   MarketRates,
@@ -21,6 +23,7 @@ export const defaultMarket = (): MarketRates => ({
 export const defaultData = (): AppData => ({
   entries: [],
   assets: [],
+  debts: [],
   market: defaultMarket(),
   hideNetWorth: false,
 })
@@ -113,7 +116,24 @@ export function normalizeData(raw: unknown): AppData {
       ...a,
       amount: Number(a.amount) || 0,
     })),
+    debts: (Array.isArray(body.debts) ? body.debts : []).map(normalizeDebt),
     hideNetWorth: Boolean(body.hideNetWorth),
+  }
+}
+
+const debtTypes: DebtType[] = ['kredi_karti', 'kredi', 'taksit', 'diger']
+
+function normalizeDebt(d: Partial<Debt>): Debt {
+  const type = debtTypes.includes(d.type as DebtType) ? (d.type as DebtType) : 'diger'
+  const dueDate =
+    typeof d.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.dueDate) ? d.dueDate : undefined
+  const amount = Number(d.amount)
+  return {
+    id: typeof d.id === 'string' && d.id ? d.id : uid(),
+    type,
+    name: typeof d.name === 'string' ? d.name : '',
+    amount: Number.isFinite(amount) && amount > 0 ? amount : 0,
+    ...(dueDate ? { dueDate } : {}),
   }
 }
 
@@ -154,10 +174,14 @@ export function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function upsertAsset(assets: Asset[], asset: Asset): Asset[] {
-  const i = assets.findIndex((a) => a.id === asset.id)
-  if (i === -1) return [...assets, asset]
-  const next = [...assets]
-  next[i] = asset
+export function upsertById<T extends { id: string }>(items: T[], item: T): T[] {
+  const i = items.findIndex((x) => x.id === item.id)
+  if (i === -1) return [...items, item]
+  const next = [...items]
+  next[i] = item
   return next
+}
+
+export function upsertAsset(assets: Asset[], asset: Asset): Asset[] {
+  return upsertById(assets, asset)
 }

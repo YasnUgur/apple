@@ -5,7 +5,7 @@ import {
   sumIncome,
   sumInvestment,
 } from '../calc'
-import { shortDate, tl } from '../format'
+import { parseAmount, shortDate, tl } from '../format'
 import {
   categoriesFor,
   entryMeta,
@@ -30,17 +30,16 @@ export function Monthly() {
   const [note, setNote] = useState('')
   const [date, setDate] = useState(todayKey)
 
+  // Ay değişince seçili günü o aya taşı; gün o ayda yoksa ayın son gününe çek.
   useEffect(() => {
-    if (!date.startsWith(monthKey)) {
-      const day = date.slice(8) || '01'
-      setDate(`${monthKey}-${day}`)
-    }
+    setDate((d) => (d.startsWith(monthKey) ? d : moveDateToMonth(d, monthKey)))
   }, [monthKey])
 
   const cats = categoriesFor(kind)
   const isGoldInvest = kind === 'investment' && category === 'Altın'
-  const qty = Number(quantity) || 0
-  const price = Number(unitPrice) || 0
+  const isCardExpense = kind === 'expense' && category === 'Kredi kartı'
+  const qty = parseAmount(quantity) || 0
+  const price = parseAmount(unitPrice) || 0
   const goldTotal = qty > 0 && price > 0 ? qty * price : 0
 
   const list = useMemo(
@@ -85,7 +84,7 @@ export function Monthly() {
       return
     }
 
-    const n = Number(amount)
+    const n = parseAmount(amount)
     if (!Number.isFinite(n) || n <= 0) return
     addEntry({
       month: entryMonth,
@@ -158,6 +157,13 @@ export function Monthly() {
             ? 'Tarih, altın türü, adet ve alış fiyatını gir.'
             : 'Tarih ve tutarla tek kayıt ekle.'}
         </p>
+        {isCardExpense && (
+          <div className="insight" role="note">
+            Kartla yaptığın harcamaları ya burada toplam olarak ya da kendi kategorilerinde gir;
+            ikisini birden girme. Kart ekstresi ödemesi gider değildir: kart borcunu Varlık ›
+            Borçlar bölümünden güncelle.
+          </div>
+        )}
         <div className="stack">
           <div className="field">
             <label>Tarih</label>
@@ -194,7 +200,6 @@ export function Monthly() {
                 <label>Miktar ({goldUnits[goldType]})</label>
                 <input
                   inputMode="decimal"
-                  type="number"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
                   placeholder="1"
@@ -204,10 +209,9 @@ export function Monthly() {
                 <label>Alış fiyatı / birim (TL)</label>
                 <input
                   inputMode="decimal"
-                  type="number"
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
-                  placeholder="Örn. 10900"
+                  placeholder="Örn. 10.900"
                 />
               </div>
               <div className="metric">
@@ -220,7 +224,6 @@ export function Monthly() {
               <label>Tutar (TL)</label>
               <input
                 inputMode="decimal"
-                type="number"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0"
@@ -260,7 +263,14 @@ export function Monthly() {
                 <div style={{ textAlign: 'right' }}>
                   <strong>{tl(e.amount)}</strong>
                   <div>
-                    <button className="btn ghost" type="button" onClick={() => removeEntry(e.id)}>
+                    <button
+                      className="btn ghost"
+                      type="button"
+                      onClick={() =>
+                        window.confirm(`${e.category} · ${tl(e.amount)} silinsin mi?`) &&
+                        removeEntry(e.id)
+                      }
+                    >
                       Sil
                     </button>
                   </div>
@@ -272,4 +282,11 @@ export function Monthly() {
       </section>
     </div>
   )
+}
+
+function moveDateToMonth(date: string, monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number)
+  const lastDay = new Date(y, m, 0).getDate()
+  const day = Math.min(Number(date.slice(8)) || 1, lastDay)
+  return `${monthKey}-${String(day).padStart(2, '0')}`
 }

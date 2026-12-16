@@ -1,4 +1,4 @@
-import type { Asset, FinanceEntry, MarketRates } from './types'
+import type { Asset, Debt, FinanceEntry, MarketRates } from './types'
 
 export function sumByKind(entries: FinanceEntry[], month: string, kind: FinanceEntry['kind']): number {
   return entries
@@ -49,8 +49,35 @@ export function totalAssets(assets: Asset[], market: MarketRates): number {
   return assets.reduce((s, a) => s + assetValueTl(a, market), 0)
 }
 
+export function totalDebts(debts: Debt[]): number {
+  return debts.reduce((s, d) => s + d.amount, 0)
+}
+
+/** Net varlık = varlıkların piyasa değeri − borçlar */
+export function netWorth(assets: Asset[], debts: Debt[], market: MarketRates): number {
+  return totalAssets(assets, market) - totalDebts(debts)
+}
+
+/** Son ödeme tarihi bugün veya sonrasında olan borçlar, en yakından uzağa. */
+export function upcomingPayments(
+  debts: Debt[],
+  today: string,
+  limit = 3,
+): (Debt & { dueDate: string })[] {
+  return debts
+    .filter((d): d is Debt & { dueDate: string } =>
+      Boolean(d.amount > 0 && d.dueDate && d.dueDate >= today),
+    )
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, limit)
+}
+
+/**
+ * Önceki döneme göre yüzde değişim. Önceki değer 0 ise karşılaştırma
+ * anlamsız olduğundan null döner (ör. veri olmayan ilk ay).
+ */
 export function pctChange(current: number, previous: number): number | null {
-  if (previous === 0) return current === 0 ? 0 : null
+  if (previous === 0) return null
   return ((current - previous) / Math.abs(previous)) * 100
 }
 

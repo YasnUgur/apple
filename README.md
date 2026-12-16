@@ -1,16 +1,25 @@
 # Defter
 
-iPhone’da ücretsiz, App Store’suz kişisel finans uygulaması (PWA).
+Kişisel finans ve varlık takibi uygulaması (PWA). Hedef: App Store'da yayınlanan bir iOS uygulaması.
 
-**Canlı adres:** https://yasnugur.github.io/apple/
+**Canlı prototip:** https://yasnugur.github.io/apple/
 
-Veriler yalnızca telefonunda (`localStorage`) tutulur. Hesap / sunucu zorunlu değil.
+Veriler şimdilik yalnızca cihazda (`localStorage`) tutulur. Hesap / sunucu yok.
 
-## iPhone’a uygulama gibi ekleme
+## iPhone'a uygulama gibi ekleme
 
 1. Safari ile aç: https://yasnugur.github.io/apple/
 2. **Paylaş** (kare + ok) → **Ana Ekrana Ekle**
-3. Artık ana ekrandan tam ekran uygulama gibi açılır; bir kez yüklendikten sonra çevrimdışı da çalışır.
+3. Ana ekrandan tam ekran açılır; bir kez yüklendikten sonra çevrimdışı da çalışır.
+
+## Özellikler
+
+- Özet: net varlık (varlıklar − borçlar), toplam varlık ve borç, aylık gelir/gider/yatırım/tasarruf,
+  yaklaşan ödemeler, JSON yedek al / geri yükle
+- Aylık: tarihli gelir, gider ve yatırım kayıtları; altın alımında adet ve birim fiyat
+- Varlık: banka, nakit, altın türleri, döviz, hisse, fon; kredi kartı / kredi / taksit borçları
+- Piyasa: altın ve döviz fiyatlarını çekme (eksik fiyatlar öncekini korur), elle düzeltme
+- Analiz: son aylar, ay detayı, varlık dağılımı
 
 ## Geliştirme
 
@@ -19,11 +28,10 @@ npm install
 npm run dev
 ```
 
-## Özellikler
+Kontroller:
 
-- Dashboard (net varlık, gelir/gider, yaklaşan ödemeler)
-- Aylık finans toplamları
-- Varlıklar (altın/döviz TL karşılığı)
-- Borçlar / ödemeler
-- Piyasa fiyatları (elle güncelleme — sisteme bağlı değil)
-- Analiz
+```bash
+npm run lint && npm run typecheck && npm test && npm run e2e
+```
+
+Ayrıntılı kurallar için `AGENTS.md` dosyasına bakın.

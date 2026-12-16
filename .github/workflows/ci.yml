@@ -26,8 +26,8 @@ jobs:
         run: npm run lint
       - name: Tip denetimi
         run: npm run typecheck
-      - name: Birim ve bileşen testleri
-        run: npm test
+      - name: Test (kapsam eşiği dahil)
+        run: npm run coverage
       - name: Playwright tarayıcısı
         run: npx playwright install --with-deps chromium
       - name: Uçtan uca testler

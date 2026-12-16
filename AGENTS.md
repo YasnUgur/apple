@@ -17,8 +17,11 @@ Bir değişikliği bitmiş saymadan önce lint, typecheck, test ve e2e geçmeli.
 
 ## Kurallar
 
-- Finansal hesaplamalar yalnızca `src/calc.ts` içinde, saf fonksiyonlar olarak yazılır ve test edilir.
-  Ekranlar hesap yapmaz, bu fonksiyonları çağırır.
+- Finansal hesaplamalar saf fonksiyonlar olarak yazılır ve test edilir; ekranlar hesap yapmaz.
+  Yeni hesaplama çekirdeği `src/finance/` (para = kuruş cinsinden tam sayı, hesap + işlem modeli,
+  FIFO portföy). Ekranlar M2/M3'te bu pakete taşınana kadar mevcut ekranlar `src/calc.ts` kullanır.
+  `src/finance/` için kapsam eşiği %95'tir (`npm run coverage`, CI'da da çalışır).
+- Para tutarlarında ondalıklı sayıyla toplama yapılmaz; `src/finance/money.ts` kullanılır.
 - Hesaplama kuralları: varlık alımı gider değildir; kartla harcama giderdir; kart borcu ödemesi
   ikinci kez gider oluşturmaz; net varlık = varlıklar − borçlar; aynı hareket iki kez sayılmaz.
 - Kullanıcıdan gelen tutarlar `parseAmount` ile okunur (Türkçe "1.234,56" desteklenir);

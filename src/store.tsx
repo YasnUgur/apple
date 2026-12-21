@@ -7,7 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { AppData, Asset, FinanceEntry, MarketRates } from './types'
+import type {
+  AppData,
+  Asset,
+  Debt,
+  FinanceEntry,
+  MarketRates,
+  OvertimeEntry,
+  OvertimeSettings,
+} from './types'
 import {
   currentMonthKey,
   loadData,
@@ -16,6 +24,7 @@ import {
   todayKey,
   uid,
   upsertAsset,
+  upsertById,
 } from './storage'
 
 type Store = {
@@ -27,6 +36,13 @@ type Store = {
   addAsset: (a: Omit<Asset, 'id'>) => void
   updateAsset: (a: Asset) => void
   removeAsset: (id: string) => void
+  addDebt: (d: Omit<Debt, 'id'>) => void
+  updateDebt: (d: Debt) => void
+  removeDebt: (id: string) => void
+  addOvertime: (o: Omit<OvertimeEntry, 'id' | 'month' | 'paid'>) => void
+  removeOvertime: (id: string) => void
+  setOvertimePaid: (ids: string[], paid: boolean) => void
+  setOvertimeSettings: (s: OvertimeSettings) => void
   updateMarket: (m: Partial<MarketRates>) => void
   setMarket: (m: MarketRates) => void
   setHideNetWorth: (v: boolean) => void
@@ -118,6 +134,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, assets: d.assets.filter((x) => x.id !== id) }))
   }, [])
 
+  const addDebt = useCallback((d: Omit<Debt, 'id'>) => {
+    setData((prev) => ({ ...prev, debts: [...prev.debts, { ...d, id: uid() }] }))
+  }, [])
+
+  const updateDebt = useCallback((d: Debt) => {
+    setData((prev) => ({ ...prev, debts: upsertById(prev.debts, d) }))
+  }, [])
+
+  const removeDebt = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, debts: prev.debts.filter((x) => x.id !== id) }))
+  }, [])
+
+  const addOvertime = useCallback((o: Omit<OvertimeEntry, 'id' | 'month' | 'paid'>) => {
+    setData((prev) => ({
+      ...prev,
+      overtime: [...prev.overtime, { ...o, id: uid(), month: monthFromDate(o.date), paid: false }],
+    }))
+  }, [])
+
+  const removeOvertime = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, overtime: prev.overtime.filter((x) => x.id !== id) }))
+  }, [])
+
+  const setOvertimePaid = useCallback((ids: string[], paid: boolean) => {
+    const set = new Set(ids)
+    setData((prev) => ({
+      ...prev,
+      overtime: prev.overtime.map((o) => (set.has(o.id) ? { ...o, paid } : o)),
+    }))
+  }, [])
+
+  const setOvertimeSettings = useCallback((overtimeSettings: OvertimeSettings) => {
+    setData((prev) => ({ ...prev, overtimeSettings }))
+  }, [])
+
   const updateMarket = useCallback((m: Partial<MarketRates>) => {
     setData((d) => ({
       ...d,
@@ -147,6 +198,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addAsset,
       updateAsset,
       removeAsset,
+      addDebt,
+      updateDebt,
+      removeDebt,
+      addOvertime,
+      removeOvertime,
+      setOvertimePaid,
+      setOvertimeSettings,
       updateMarket,
       setMarket,
       setHideNetWorth,
@@ -160,6 +218,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addAsset,
       updateAsset,
       removeAsset,
+      addDebt,
+      updateDebt,
+      removeDebt,
+      addOvertime,
+      removeOvertime,
+      setOvertimePaid,
+      setOvertimeSettings,
       updateMarket,
       setMarket,
       setHideNetWorth,

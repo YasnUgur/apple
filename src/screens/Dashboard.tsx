@@ -1,15 +1,20 @@
 import { useRef, useState } from 'react'
 import {
   investmentPortfolioValue,
+  netWorth,
   pctChange,
+  pendingOvertime,
   prevMonthKey,
   savings,
   sumExpense,
   sumIncome,
   sumInvestment,
   totalAssets,
+  totalDebts,
+  upcomingPayments,
 } from '../calc'
-import { monthLabel, tl } from '../format'
+import { monthLabel, shortDate, tl } from '../format'
+import { debtLabels } from '../labels'
 import { useStore } from '../store'
 import { createBackup, parseBackup, todayKey } from '../storage'
 
@@ -20,6 +25,11 @@ export function Dashboard() {
   const [err, setErr] = useState('')
 
   const assets = totalAssets(data.assets, data.market)
+  const debts = totalDebts(data.debts)
+  const net = netWorth(data.assets, data.debts, data.market)
+  const upcoming = upcomingPayments(data.debts, todayKey())
+  const hide = data.hideNetWorth
+  const overtimePending = pendingOvertime(data.overtime)
   const income = sumIncome(data.entries, monthKey)
   const expense = sumExpense(data.entries, monthKey)
   const invest = sumInvestment(data.entries, monthKey)
@@ -98,17 +108,19 @@ export function Dashboard() {
 
       <section className="hero-metric">
         <div className="label">Net varlık</div>
-        <div className="value">{data.hideNetWorth ? '••••••' : tl(assets)}</div>
+        <div className="value">{hide ? '••••••' : tl(net)}</div>
+        <div className="caption">Varlıklar − borçlar</div>
       </section>
 
       <div className="grid2">
         <div className="metric">
           <div className="label">Toplam varlık</div>
-          <div className="value">{data.hideNetWorth ? '••••' : tl(assets)}</div>
+          <div className="value">{hide ? '••••' : tl(assets)}</div>
+          <div className="caption">Portföy {hide ? '••••' : tl(portfolio)}</div>
         </div>
         <div className="metric">
-          <div className="label">Portföy</div>
-          <div className="value">{data.hideNetWorth ? '••••' : tl(portfolio)}</div>
+          <div className="label">Toplam borç</div>
+          <div className={`value ${debts > 0 ? 'neg' : ''}`}>{hide ? '••••' : tl(debts)}</div>
         </div>
         <div className="metric">
           <div className="label">Bu ay gelir</div>
@@ -126,7 +138,33 @@ export function Dashboard() {
           <div className="label">Tasarruf</div>
           <div className={`value ${save >= 0 ? 'pos' : 'neg'}`}>{tl(save)}</div>
         </div>
+        {overtimePending > 0 && (
+          <div className="metric" style={{ gridColumn: '1 / -1' }}>
+            <div className="label">Bekleyen fazla mesai</div>
+            <div className="value">{hide ? '••••' : tl(overtimePending)}</div>
+            <div className="caption">Ödenene kadar gelire ve net varlığa eklenmez.</div>
+          </div>
+        )}
       </div>
+
+      {upcoming.length > 0 && (
+        <section className="panel">
+          <h2>Yaklaşan ödemeler</h2>
+          <div className="list">
+            {upcoming.map((d) => (
+              <div className="row" key={d.id}>
+                <div>
+                  <div className="title">{d.name}</div>
+                  <div className="meta">
+                    {debtLabels[d.type]} · son ödeme {shortDate(d.dueDate)}
+                  </div>
+                </div>
+                <strong>{hide ? '••••' : tl(d.amount)}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {savePct !== null && (
         <div className="insight">

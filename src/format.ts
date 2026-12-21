@@ -37,14 +37,51 @@ export function shortDate(iso: string): string {
   }).format(new Date(value))
 }
 
-export function entryDateKey(e: { date?: string; createdAt: string; month: string }): string {
-  if (e.date) return e.date
-  if (e.createdAt) return e.createdAt.slice(0, 10)
-  return `${e.month}-01`
+/**
+ * Kullanıcının yazdığı tutarı sayıya çevirir. Türkçe ("1.234,56") ve
+ * İngilizce ("1234.56") yazımı kabul eder. Geçersiz girişte NaN döner.
+ *
+ * Kurallar:
+ * - Hem "." hem "," varsa sondaki ondalık ayırıcıdır, diğeri binlik.
+ * - Tek "," ondalıktır; birden çok "," binliktir.
+ * - Birden çok "." binliktir. Tek "." ondalıktır; ancak "1.500" gibi
+ *   1–3 haneden sonra tam 3 hane geliyorsa Türkçe binlik sayılır.
+ */
+export function parseAmount(raw: string): number {
+  const s = raw.replace(/[\s\u00a0₺]/g, '').replace(/TL$/i, '')
+  if (!/^-?[\d.,]+$/.test(s) || !/\d/.test(s)) return Number.NaN
+
+  const lastDot = s.lastIndexOf('.')
+  const lastComma = s.lastIndexOf(',')
+  let normalized: string
+
+  if (lastDot !== -1 && lastComma !== -1) {
+    const decimal = lastDot > lastComma ? '.' : ','
+    const thousands = decimal === '.' ? ',' : '.'
+    normalized = s.split(thousands).join('').replace(decimal, '.')
+  } else if (lastComma !== -1) {
+    const parts = s.split(',')
+    normalized = parts.length === 2 ? parts.join('.') : parts.join('')
+  } else if (lastDot !== -1) {
+    const parts = s.split('.')
+    if (parts.length > 2) {
+      normalized = parts.join('')
+    } else {
+      const [int, frac] = parts
+      const intDigits = int.replace('-', '')
+      const looksLikeThousands =
+        frac.length === 3 && intDigits.length >= 1 && intDigits.length <= 3 && intDigits !== '0'
+      normalized = looksLikeThousands ? int + frac : s
+    }
+  } else {
+    normalized = s
+  }
+
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return Number.NaN
+  return Number(normalized)
 }
 
-export function parseAmount(raw: string): number {
-  const cleaned = raw.replace(/\s/g, '').replace(/\./g, '').replace(',', '.')
-  const n = Number(cleaned)
-  return Number.isFinite(n) ? n : 0
+/** Bir sayıyı forma yazılacak Türkçe biçime çevirir: 47.7 → "47,7". */
+export function toInputValue(n: number): string {
+  return Number.isFinite(n) ? String(n).replace('.', ',') : ''
 }

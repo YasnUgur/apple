@@ -211,6 +211,8 @@ button {
 
 .field input,
 .field select {
+  min-width: 0;
+  width: 100%;
   border: 1px solid var(--line);
   background: #fff;
   border-radius: 12px;
@@ -332,7 +334,7 @@ button {
   height: calc(var(--nav-h) + var(--safe-b));
   padding: 8px 8px calc(8px + var(--safe-b));
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 2px;
   background: rgba(244, 247, 245, 0.92);
   border-top: 1px solid var(--line);
@@ -428,4 +430,45 @@ button {
   .install {
     animation: none;
   }
+}
+
+.hero-metric .caption,
+.metric .caption {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.neg-text {
+  color: var(--rose);
+}
+
+.grid2 > * {
+  min-width: 0;
+}
+
+.rate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.rate-row .btn {
+  padding: 12px 8px;
+}
+
+.row-side {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.row-actions .btn {
+  padding: 6px 8px;
 }

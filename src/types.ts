@@ -36,6 +36,50 @@ export type Asset = {
   amount: number
 }
 
+export type DebtType = 'kredi_karti' | 'kredi' | 'taksit' | 'diger'
+
+export type Debt = {
+  id: string
+  type: DebtType
+  name: string
+  /** Güncel kalan borç (TL) */
+  amount: number
+  /** Son ödeme tarihi (YYYY-MM-DD), opsiyonel */
+  dueDate?: string
+}
+
+/** Fazla mesai türü ve ücret çarpanı (ör. 1,5 kat). Firmaya göre kullanıcı değiştirir. */
+export type OvertimeRate = {
+  id: string
+  name: string
+  multiplier: number
+}
+
+export type OvertimeSettings = {
+  /** Normal saat ücreti (TL) */
+  hourlyRate: number
+  /** Aylık maaştan saat ücreti hesaplarken kullanılan aylık çalışma saati */
+  monthlyHours: number
+  rates: OvertimeRate[]
+}
+
+/**
+ * Fazla mesai kaydı. Saat ücreti ve çarpan kayıt anındaki değerle saklanır;
+ * ayarlar sonradan değişse de geçmiş kayıtların tutarı değişmez.
+ * Ödenene kadar "beklenen alacak"tır; gelire otomatik eklenmez.
+ */
+export type OvertimeEntry = {
+  id: string
+  date: string
+  month: string
+  hours: number
+  rateName: string
+  multiplier: number
+  hourlyRate: number
+  note: string
+  paid: boolean
+}
+
 export type MarketRates = {
   altinGram: number
   ceyrek: number
@@ -49,11 +93,14 @@ export type MarketRates = {
 export type AppData = {
   entries: FinanceEntry[]
   assets: Asset[]
+  debts: Debt[]
+  overtime: OvertimeEntry[]
+  overtimeSettings: OvertimeSettings
   market: MarketRates
   hideNetWorth: boolean
 }
 
-export type TabId = 'dashboard' | 'monthly' | 'assets' | 'market' | 'analysis'
+export type TabId = 'dashboard' | 'monthly' | 'overtime' | 'assets' | 'market' | 'analysis'
 
 /** Eski ay toplam modeli — sadece migration için */
 export type LegacyMonthlyFinance = {

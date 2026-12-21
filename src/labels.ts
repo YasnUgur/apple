@@ -1,4 +1,4 @@
-import type { AssetType, EntryKind, FinanceEntry, GoldType } from './types'
+import type { AssetType, DebtType, EntryKind, FinanceEntry, GoldType } from './types'
 
 export const assetLabels: Record<AssetType, string> = {
   banka: 'Banka',
@@ -26,6 +26,13 @@ export const assetUnits: Record<AssetType, string> = {
   hisse: 'TL',
   fon: 'TL',
   diger: 'TL',
+}
+
+export const debtLabels: Record<DebtType, string> = {
+  kredi_karti: 'Kredi kartı',
+  kredi: 'Kredi',
+  taksit: 'Taksit',
+  diger: 'Diğer borç',
 }
 
 export const goldLabels: Record<GoldType, string> = {

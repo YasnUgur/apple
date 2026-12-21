@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ci-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Tip denetimi
+        run: npm run typecheck
+      - name: Test (kapsam eşiği dahil)
+        run: npm run coverage
+      - name: Playwright tarayıcısı
+        run: npx playwright install --with-deps chromium
+      - name: Uçtan uca testler
+        run: npm run e2e

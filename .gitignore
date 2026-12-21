@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 .claude/
+
+# Test çıktıları
+coverage
+test-results
+playwright-report

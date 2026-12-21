@@ -6,6 +6,9 @@ import type {
   FinanceEntry,
   LegacyMonthlyFinance,
   MarketRates,
+  OvertimeEntry,
+  OvertimeRate,
+  OvertimeSettings,
 } from './types'
 
 const KEY = 'apple-finans-v1'
@@ -20,10 +23,22 @@ export const defaultMarket = (): MarketRates => ({
   updatedAt: new Date().toISOString(),
 })
 
+export const defaultOvertimeSettings = (): OvertimeSettings => ({
+  hourlyRate: 0,
+  monthlyHours: 225,
+  rates: [
+    { id: 'normal', name: 'Fazla mesai', multiplier: 1.5 },
+    { id: 'hafta-sonu', name: 'Hafta sonu', multiplier: 1.75 },
+    { id: 'tatil', name: 'Resmî tatil', multiplier: 2 },
+  ],
+})
+
 export const defaultData = (): AppData => ({
   entries: [],
   assets: [],
   debts: [],
+  overtime: [],
+  overtimeSettings: defaultOvertimeSettings(),
   market: defaultMarket(),
   hideNetWorth: false,
 })
@@ -117,6 +132,10 @@ export function normalizeData(raw: unknown): AppData {
       amount: Number(a.amount) || 0,
     })),
     debts: (Array.isArray(body.debts) ? body.debts : []).map(normalizeDebt),
+    overtime: (Array.isArray(body.overtime) ? body.overtime : [])
+      .map(normalizeOvertime)
+      .filter((o): o is OvertimeEntry => o !== null),
+    overtimeSettings: normalizeOvertimeSettings(body.overtimeSettings),
     hideNetWorth: Boolean(body.hideNetWorth),
   }
 }
@@ -134,6 +153,49 @@ function normalizeDebt(d: Partial<Debt>): Debt {
     name: typeof d.name === 'string' ? d.name : '',
     amount: Number.isFinite(amount) && amount > 0 ? amount : 0,
     ...(dueDate ? { dueDate } : {}),
+  }
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+function positive(v: unknown): number {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+function normalizeOvertime(o: Partial<OvertimeEntry>): OvertimeEntry | null {
+  if (!o || typeof o.date !== 'string' || !DATE_RE.test(o.date)) return null
+  const hours = positive(o.hours)
+  if (!hours) return null
+  return {
+    id: typeof o.id === 'string' && o.id ? o.id : uid(),
+    date: o.date,
+    month: monthFromDate(o.date),
+    hours,
+    rateName: typeof o.rateName === 'string' ? o.rateName : 'Fazla mesai',
+    multiplier: positive(o.multiplier) || 1,
+    hourlyRate: positive(o.hourlyRate),
+    note: typeof o.note === 'string' ? o.note : '',
+    paid: Boolean(o.paid),
+  }
+}
+
+function normalizeOvertimeSettings(raw: Partial<OvertimeSettings> | undefined): OvertimeSettings {
+  const defaults = defaultOvertimeSettings()
+  if (!raw || typeof raw !== 'object') return defaults
+  const rates = Array.isArray(raw.rates)
+    ? raw.rates
+        .filter((r): r is OvertimeRate => Boolean(r) && positive(r.multiplier) > 0)
+        .map((r) => ({
+          id: typeof r.id === 'string' && r.id ? r.id : uid(),
+          name: typeof r.name === 'string' && r.name.trim() ? r.name : 'Fazla mesai',
+          multiplier: positive(r.multiplier),
+        }))
+    : defaults.rates
+  return {
+    hourlyRate: positive(raw.hourlyRate),
+    monthlyHours: positive(raw.monthlyHours) || defaults.monthlyHours,
+    rates: rates.length ? rates : defaults.rates,
   }
 }
 

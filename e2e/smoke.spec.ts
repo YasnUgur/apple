@@ -15,6 +15,7 @@ test('her sekme hatasız açılır', async ({ page }) => {
     ['Varlık', 'Varlıklar'],
     ['Piyasa', 'Piyasa'],
     ['Analiz', 'Analiz'],
+    ['Mesai', 'Fazla Mesai'],
     ['Özet', 'Defter'],
   ]) {
     await page.getByRole('navigation').getByRole('button', { name: tab }).click()

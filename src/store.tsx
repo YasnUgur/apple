@@ -7,7 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { AppData, Asset, Debt, FinanceEntry, MarketRates } from './types'
+import type {
+  AppData,
+  Asset,
+  Debt,
+  FinanceEntry,
+  MarketRates,
+  OvertimeEntry,
+  OvertimeSettings,
+} from './types'
 import {
   currentMonthKey,
   loadData,
@@ -31,6 +39,10 @@ type Store = {
   addDebt: (d: Omit<Debt, 'id'>) => void
   updateDebt: (d: Debt) => void
   removeDebt: (id: string) => void
+  addOvertime: (o: Omit<OvertimeEntry, 'id' | 'month' | 'paid'>) => void
+  removeOvertime: (id: string) => void
+  setOvertimePaid: (ids: string[], paid: boolean) => void
+  setOvertimeSettings: (s: OvertimeSettings) => void
   updateMarket: (m: Partial<MarketRates>) => void
   setMarket: (m: MarketRates) => void
   setHideNetWorth: (v: boolean) => void
@@ -134,6 +146,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((prev) => ({ ...prev, debts: prev.debts.filter((x) => x.id !== id) }))
   }, [])
 
+  const addOvertime = useCallback((o: Omit<OvertimeEntry, 'id' | 'month' | 'paid'>) => {
+    setData((prev) => ({
+      ...prev,
+      overtime: [...prev.overtime, { ...o, id: uid(), month: monthFromDate(o.date), paid: false }],
+    }))
+  }, [])
+
+  const removeOvertime = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, overtime: prev.overtime.filter((x) => x.id !== id) }))
+  }, [])
+
+  const setOvertimePaid = useCallback((ids: string[], paid: boolean) => {
+    const set = new Set(ids)
+    setData((prev) => ({
+      ...prev,
+      overtime: prev.overtime.map((o) => (set.has(o.id) ? { ...o, paid } : o)),
+    }))
+  }, [])
+
+  const setOvertimeSettings = useCallback((overtimeSettings: OvertimeSettings) => {
+    setData((prev) => ({ ...prev, overtimeSettings }))
+  }, [])
+
   const updateMarket = useCallback((m: Partial<MarketRates>) => {
     setData((d) => ({
       ...d,
@@ -166,6 +201,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addDebt,
       updateDebt,
       removeDebt,
+      addOvertime,
+      removeOvertime,
+      setOvertimePaid,
+      setOvertimeSettings,
       updateMarket,
       setMarket,
       setHideNetWorth,
@@ -182,6 +221,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addDebt,
       updateDebt,
       removeDebt,
+      addOvertime,
+      removeOvertime,
+      setOvertimePaid,
+      setOvertimeSettings,
       updateMarket,
       setMarket,
       setHideNetWorth,

@@ -3,6 +3,7 @@ import {
   investmentPortfolioValue,
   netWorth,
   pctChange,
+  pendingOvertime,
   prevMonthKey,
   savings,
   sumExpense,
@@ -28,6 +29,7 @@ export function Dashboard() {
   const net = netWorth(data.assets, data.debts, data.market)
   const upcoming = upcomingPayments(data.debts, todayKey())
   const hide = data.hideNetWorth
+  const overtimePending = pendingOvertime(data.overtime)
   const income = sumIncome(data.entries, monthKey)
   const expense = sumExpense(data.entries, monthKey)
   const invest = sumInvestment(data.entries, monthKey)
@@ -136,6 +138,13 @@ export function Dashboard() {
           <div className="label">Tasarruf</div>
           <div className={`value ${save >= 0 ? 'pos' : 'neg'}`}>{tl(save)}</div>
         </div>
+        {overtimePending > 0 && (
+          <div className="metric" style={{ gridColumn: '1 / -1' }}>
+            <div className="label">Bekleyen fazla mesai</div>
+            <div className="value">{hide ? '••••' : tl(overtimePending)}</div>
+            <div className="caption">Ödenene kadar gelire ve net varlığa eklenmez.</div>
+          </div>
+        )}
       </div>
 
       {upcoming.length > 0 && (

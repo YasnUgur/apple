@@ -57,3 +57,41 @@ describe('uygulama akışları', () => {
     expect(section('Yaklaşan ödemeler')).toHaveTextContent('Bonus kart')
   })
 })
+
+describe('fazla mesai', () => {
+  it('çarpanı değiştirip mesai ekler; tutar gelire eklenmez, bekleyen alacak görünür', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Mesai' }))
+
+    const settings = screen.getByRole('region', { name: 'Fazla mesai ayarları' })
+    await user.type(within(settings).getByLabelText('Normal saat ücreti (TL)'), '200')
+    const firstMultiplier = within(settings).getAllByLabelText('Çarpan (kat)')[0]
+    await user.clear(firstMultiplier)
+    await user.type(firstMultiplier, '1,75')
+    await user.click(within(settings).getByRole('button', { name: 'Ayarları kaydet' }))
+    expect(stored().overtimeSettings.rates[0].multiplier).toBe(1.75)
+
+    await user.type(screen.getByLabelText('Saat'), '2,5')
+    await user.click(screen.getByRole('button', { name: 'Mesai ekle' }))
+
+    expect(stored().overtime).toEqual([
+      expect.objectContaining({ hours: 2.5, multiplier: 1.75, hourlyRate: 200, paid: false }),
+    ])
+    expect(stored().entries).toEqual([])
+    expect(screen.getAllByText(tl(875, true)).length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: 'Ödendi' }))
+    expect(stored().overtime[0].paid).toBe(true)
+  })
+
+  it('saat ücreti girilmeden mesai eklenmez', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Mesai' }))
+    await user.type(screen.getByLabelText('Saat'), '2')
+    await user.click(screen.getByRole('button', { name: 'Mesai ekle' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Önce ayarlardan saat ücretini gir.')
+    expect(stored().overtime ?? []).toEqual([])
+  })
+})

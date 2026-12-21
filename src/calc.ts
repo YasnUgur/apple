@@ -1,4 +1,5 @@
-import type { Asset, Debt, FinanceEntry, MarketRates } from './types'
+import { roundHalfAwayFromZero } from './finance/money'
+import type { Asset, Debt, FinanceEntry, MarketRates, OvertimeEntry } from './types'
 
 export function sumByKind(entries: FinanceEntry[], month: string, kind: FinanceEntry['kind']): number {
   return entries
@@ -118,4 +119,42 @@ export function assetsByType(assets: Asset[]) {
     map.set(a.type, cur)
   }
   return map
+}
+
+/** TL tutarı kuruşa yuvarlar (0,1 + 0,2 türü kayan nokta hatalarına karşı). */
+function roundTl(n: number): number {
+  return roundHalfAwayFromZero(n * 100) / 100
+}
+
+/** Bir fazla mesai kaydının tahmini tutarı = saat × saat ücreti × çarpan */
+export function overtimeAmount(e: Pick<OvertimeEntry, 'hours' | 'hourlyRate' | 'multiplier'>): number {
+  return roundTl(e.hours * e.hourlyRate * e.multiplier)
+}
+
+/** Aylık maaştan saat ücreti (ör. maaş ÷ 225 saat) */
+export function hourlyRateFromSalary(monthlySalary: number, monthlyHours: number): number {
+  if (!(monthlySalary > 0) || !(monthlyHours > 0)) return 0
+  return roundTl(monthlySalary / monthlyHours)
+}
+
+export type OvertimeSummary = { hours: number; amount: number; paid: number; unpaid: number }
+
+/** Ayın fazla mesai özeti. Tutarlar tahminidir ve gelire eklenmez. */
+export function overtimeSummary(entries: OvertimeEntry[], month: string): OvertimeSummary {
+  const out: OvertimeSummary = { hours: 0, amount: 0, paid: 0, unpaid: 0 }
+  for (const e of entries) {
+    if (e.month !== month) continue
+    const amount = overtimeAmount(e)
+    out.hours += e.hours
+    out.amount = roundTl(out.amount + amount)
+    if (e.paid) out.paid = roundTl(out.paid + amount)
+    else out.unpaid = roundTl(out.unpaid + amount)
+  }
+  out.hours = Math.round(out.hours * 100) / 100
+  return out
+}
+
+/** Tüm aylardaki ödenmemiş fazla mesai (beklenen alacak) */
+export function pendingOvertime(entries: OvertimeEntry[]): number {
+  return entries.filter((e) => !e.paid).reduce((s, e) => roundTl(s + overtimeAmount(e)), 0)
 }

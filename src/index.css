@@ -220,6 +220,25 @@ button {
   outline: none;
 }
 
+/*
+ * iOS Safari tarih/ay alanlarına kendi genişliğini verir ve kutudan taşırır;
+ * yerel görünümü kapatıp genişliği kutuya bağlıyoruz.
+ */
+.field input[type='date'],
+.field input[type='month'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  min-height: 46px;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.field input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 .field input:focus,
 .field select:focus {
   border-color: rgba(15, 92, 76, 0.4);

@@ -1,0 +1,156 @@
+name: iOS TestFlight
+
+# iOS paketini GitHub'ın macOS makinesinde derler, imzalar ve TestFlight'a yükler.
+# - pull_request: derler ve imzalar (.ipa üretir), YÜKLEMEZ. İmzalamanın çalıştığını PR'da görürüz.
+# - main'e push ve elle çalıştırma: CI geçerse derler, imzalar ve TestFlight'a yükler.
+#
+# İmzalama: Xcode'un otomatik imzalaması + App Store Connect API anahtarı.
+# Dağıtım sertifikası ve provisioning profile Apple tarafında (bulutta) oluşturulur/yönetilir;
+# repoda veya secret'larda sertifika dosyası tutulmaz.
+#
+# Gerekli repo secret'ları: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    # PR'larda ci.yml zaten ayrıca çalışıyor.
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/ci.yml
+
+  testflight:
+    needs: ci
+    if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      UPLOAD: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Xcode sürümü
+        run: xcodebuild -version
+
+      - name: Web uygulamasını native modda derle ve iOS projesine kopyala
+        run: npm run build:native
+
+      - name: App Store Connect API anahtarını geçici dosyaya yaz
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          # Anahtar yalnızca bu makinedeki geçici dosyaya yazılır, loglara basılmaz; iş sonunda silinir.
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          if ! grep -q 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/AuthKey.p8"; then
+            echo "::error title=ASC_KEY_P8::Secret bir .p8 özel anahtarı gibi görünmüyor (BEGIN PRIVATE KEY satırı yok)."
+            exit 1
+          fi
+
+      - name: Sürüm ve derleme numarası
+        run: |
+          echo "MARKETING_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          # TestFlight her yüklemede daha büyük bir derleme numarası ister.
+          echo "BUILD_NUMBER=${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Arşivle (imzalı)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/TUDAR.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            PRODUCT_BUNDLE_IDENTIFIER=com.yasnugur.tudar \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            | xcbeautify --renderer github-actions
+
+      - name: Arşivin imza ve kimlik kontrolü
+        run: |
+          APP="$RUNNER_TEMP/TUDAR.xcarchive/Products/Applications/App.app"
+          test -d "$APP" || { echo "::error title=Arşiv::App.app bulunamadı"; exit 1; }
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          echo "Bundle ID: $BUNDLE_ID · sürüm $MARKETING_VERSION ($BUILD_NUMBER)"
+          [ "$BUNDLE_ID" = "com.yasnugur.tudar" ] || { echo "::error title=Bundle ID::Beklenmeyen kimlik: $BUNDLE_ID"; exit 1; }
+          codesign --verify --deep --strict "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|Authority' || true
+
+      - name: Dışa aktar (PR) / TestFlight'a yükle (main)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          DESTINATION=export
+          [ "$UPLOAD" = "true" ] && DESTINATION=upload
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>${DESTINATION}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/TUDAR.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | xcbeautify --renderer github-actions
+          if [ "$DESTINATION" = "upload" ]; then
+            echo "### TestFlight'a yüklendi: $MARKETING_VERSION ($BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Apple'ın işlemesi 5–30 dakika sürer; sonra App Store Connect → TestFlight'ta görünür." >> "$GITHUB_STEP_SUMMARY"
+          else
+            ls -la "$RUNNER_TEMP/export"
+            echo "### İmzalı .ipa üretildi (PR — yükleme yapılmadı): $MARKETING_VERSION ($BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Geçici anahtarı sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/ExportOptions.plist"

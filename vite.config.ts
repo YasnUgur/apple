@@ -2,11 +2,13 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
-  base: '/apple/',
+// `--mode native`: Capacitor paketi. Göreli yol, service worker yok (dosyalar uygulamanın içinde).
+export default defineConfig(({ mode }) => ({
+  base: mode === 'native' ? './' : '/apple/',
   plugins: [
     react(),
     VitePWA({
+      disable: mode === 'native',
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
@@ -45,4 +47,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

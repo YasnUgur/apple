@@ -10,7 +10,18 @@ Expo / React Native kullanılmıyor.
 - `npm run typecheck` — TypeScript denetimi
 - `npm test` — Vitest birim ve bileşen testleri
 - `npm run e2e` — Playwright uçtan uca testler (derleyip önizleme sunucusunda çalışır)
-- `npm run build` — üretim derlemesi
+- `npm run build` — üretim derlemesi (GitHub Pages, `/apple/` yolu, service worker)
+- `npm run build:native` — iOS paketi için derleme (`--mode native`: göreli yol, service worker yok) ve
+  `cap sync ios`. Capacitor CLI Node 24 ister.
+
+## iOS (Capacitor)
+
+- Native proje `ios/` altında; Bundle ID `com.yasnugur.tudar`, yalnızca iPhone, dikey ekran.
+- `.github/workflows/ios.yml`: PR'da derleyip imzalar (yükleme yok); `main`'e push ve elle
+  çalıştırmada TestFlight'a yükler. İmzalama Xcode otomatik imzalaması + App Store Connect API
+  anahtarıyla bulutta yapılır; repoda sertifika veya profil dosyası tutulmaz.
+- Secret'lar: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`. Değerleri loglara basılmaz.
+- `ios/App/App/public`, `capacitor.config.json` ve `CapApp-SPM/symlinks` derlemede üretilir, repoya girmez.
 
 Bir değişikliği bitmiş saymadan önce lint, typecheck, test ve e2e geçmeli. CI aynı adımları çalıştırır;
 `main`'e gelen her push yalnızca CI geçerse GitHub Pages'e yayınlanır.

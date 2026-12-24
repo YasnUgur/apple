@@ -1,7 +1,7 @@
 name: iOS TestFlight
 
 # iOS paketini GitHub'ın macOS makinesinde derler, imzalar ve TestFlight'a yükler.
-# - pull_request: derler ve imzalar (.ipa üretir), YÜKLEMEZ. İmzalamanın çalıştığını PR'da görürüz.
+# - pull_request: derler, imzalar ve imzayı doğrular (.ipa üretir), YÜKLEMEZ. İmzalamanın çalıştığını PR'da görürüz.
 # - main'e push ve elle çalıştırma: CI geçerse derler, imzalar ve TestFlight'a yükler.
 #
 # İmzalama: Xcode'un otomatik imzalaması + App Store Connect API anahtarı.
@@ -82,11 +82,9 @@ jobs:
           # TestFlight her yüklemede daha büyük bir derleme numarası ister.
           echo "BUILD_NUMBER=${{ github.run_number }}" >> "$GITHUB_ENV"
 
-      - name: Arşivle (imzalı)
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      - name: Arşivle (imzasız)
+        # Arşiv imzasız alınır: imzalı arşiv geliştirme profili, o da kayıtlı cihaz ister.
+        # İmza bir sonraki adımda App Store dağıtım sertifikası ve profiliyle atılır (cihaz gerekmez).
         run: |
           set -o pipefail
           xcodebuild archive \
@@ -95,43 +93,34 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/TUDAR.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             PRODUCT_BUNDLE_IDENTIFIER=com.yasnugur.tudar \
             MARKETING_VERSION="$MARKETING_VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             | xcbeautify --renderer github-actions
-
-      - name: Arşivin imza ve kimlik kontrolü
-        run: |
           APP="$RUNNER_TEMP/TUDAR.xcarchive/Products/Applications/App.app"
           test -d "$APP" || { echo "::error title=Arşiv::App.app bulunamadı"; exit 1; }
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
-          echo "Bundle ID: $BUNDLE_ID · sürüm $MARKETING_VERSION ($BUILD_NUMBER)"
           [ "$BUNDLE_ID" = "com.yasnugur.tudar" ] || { echo "::error title=Bundle ID::Beklenmeyen kimlik: $BUNDLE_ID"; exit 1; }
-          codesign --verify --deep --strict "$APP"
-          codesign -dv "$APP" 2>&1 | grep -E 'Identifier|TeamIdentifier|Authority' || true
+          echo "Arşiv hazır: $BUNDLE_ID $MARKETING_VERSION ($BUILD_NUMBER)"
 
-      - name: Dışa aktar (PR) / TestFlight'a yükle (main)
+      - name: App Store dağıtımı için imzala ve .ipa üret
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -o pipefail
-          DESTINATION=export
-          [ "$UPLOAD" = "true" ] && DESTINATION=upload
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          write_options() {
+            cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>${DESTINATION}</string>
+            <key>destination</key><string>$1</string>
             <key>signingStyle</key><string>automatic</string>
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
@@ -139,6 +128,8 @@ jobs:
           </dict>
           </plist>
           PLIST
+          }
+          write_options export
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/TUDAR.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
@@ -148,14 +139,54 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             | xcbeautify --renderer github-actions
-          if [ "$DESTINATION" = "upload" ]; then
-            echo "### TestFlight'a yüklendi: $MARKETING_VERSION ($BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
-            echo "Apple'ın işlemesi 5–30 dakika sürer; sonra App Store Connect → TestFlight'ta görünür." >> "$GITHUB_STEP_SUMMARY"
-          else
-            ls -la "$RUNNER_TEMP/export"
-            echo "### İmzalı .ipa üretildi (PR — yükleme yapılmadı): $MARKETING_VERSION ($BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+          ls -la "$RUNNER_TEMP/export"
+
+      - name: İmza kontrolü (yüklemeden önce)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          test -f "$IPA" || { echo "::error title=IPA::.ipa üretilmedi"; exit 1; }
+          rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa"
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+          APP=$(ls -d "$RUNNER_TEMP"/ipa/Payload/*.app | head -1)
+          codesign --verify --deep --strict "$APP"
+          AUTHORITY=$(codesign -dvv "$APP" 2>&1 | grep '^Authority=' | head -1)
+          echo "$AUTHORITY"
+          case "$AUTHORITY" in
+            *"Apple Distribution"*|*"iPhone Distribution"*) ;;
+            *) echo "::error title=İmza::Dağıtım sertifikasıyla imzalanmamış: $AUTHORITY"; exit 1 ;;
+          esac
+          security cms -D -i "$APP/embedded.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          if /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
+            echo "::error title=Profil::Profil cihaz listesi içeriyor; App Store profili değil"; exit 1
           fi
+          PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
+          [ "$PROFILE_TEAM" = "$APPLE_TEAM_ID" ] || { echo "::error title=Profil::Profil ekibi APPLE_TEAM_ID ile eşleşmiyor"; exit 1; }
+          echo "Profil: $(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
+          echo "### İmzalı .ipa doğrulandı: $MARKETING_VERSION ($BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: TestFlight'a yükle
+        if: env.UPLOAD == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          /usr/libexec/PlistBuddy -c 'Set :destination upload' "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/TUDAR.xcarchive" \
+            -exportPath "$RUNNER_TEMP/upload" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | xcbeautify --renderer github-actions
+          echo "### TestFlight'a yüklendi: $MARKETING_VERSION ($BUILD_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Apple'ın işlemesi 5–30 dakika sürer; sonra App Store Connect → TestFlight'ta görünür." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Geçici anahtarı sil
         if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/ExportOptions.plist"
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/profile.plist"

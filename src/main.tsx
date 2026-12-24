@@ -4,7 +4,8 @@ import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import './index.css'
 
-registerSW({ immediate: true })
+// iOS/Android paketinde service worker kullanılmaz; uygulama dosyaları zaten cihazda.
+if (import.meta.env.MODE !== 'native') registerSW({ immediate: true })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

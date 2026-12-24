@@ -2,19 +2,21 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
-  base: '/apple/',
+// `--mode native`: Capacitor paketi. Göreli yol, service worker yok (dosyalar uygulamanın içinde).
+export default defineConfig(({ mode }) => ({
+  base: mode === 'native' ? './' : '/apple/',
   plugins: [
     react(),
     VitePWA({
+      disable: mode === 'native',
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Defter',
-        short_name: 'Defter',
-        description: 'Kişisel finans ve yatırım takibi',
-        theme_color: '#0F5C4C',
-        background_color: '#EAF1EE',
+        name: 'TUDAR',
+        short_name: 'TUDAR',
+        description: 'Own your financial world. Kişisel finans ve varlık takibi.',
+        theme_color: '#000000',
+        background_color: '#000000',
         display: 'standalone',
         orientation: 'portrait',
         lang: 'tr',
@@ -45,4 +47,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

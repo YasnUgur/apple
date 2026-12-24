@@ -43,7 +43,7 @@ export function Dashboard() {
     setMsg('')
     const json = createBackup(data)
     const blob = new Blob([json], { type: 'application/json' })
-    const name = `defter-yedek-${todayKey()}.json`
+    const name = `tudar-yedek-${todayKey()}.json`
 
     const file = new File([blob], name, { type: 'application/json' })
     const nav = navigator as Navigator & {
@@ -53,7 +53,7 @@ export function Dashboard() {
 
     if (nav.canShare?.({ files: [file] })) {
       try {
-        await nav.share({ files: [file], title: 'Defter yedek' })
+        await nav.share({ files: [file], title: 'TUDAR yedek' })
         setMsg('Yedek paylaşıldı / kaydedildi.')
         return
       } catch {
@@ -94,7 +94,7 @@ export function Dashboard() {
     <div className="stack install">
       <header className="brand">
         <div>
-          <h1>Defter</h1>
+          <h1>TUDAR</h1>
           <p>{monthLabel(monthKey)}</p>
         </div>
         <button
@@ -195,7 +195,7 @@ export function Dashboard() {
           hidden
           onChange={(e) => onImportFile(e.target.files?.[0])}
         />
-        {msg && <p className="empty" style={{ color: 'var(--teal-2)' }}>{msg}</p>}
+        {msg && <p className="empty" style={{ color: 'var(--positive)' }}>{msg}</p>}
         {err && <div className="insight">{err}</div>}
       </section>
     </div>

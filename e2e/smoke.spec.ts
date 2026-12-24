@@ -8,7 +8,7 @@ test('her sekme hatasız açılır', async ({ page }) => {
   })
 
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Defter' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'TUDAR' })).toBeVisible()
 
   for (const [tab, heading] of [
     ['Aylık', 'Aylık Finans'],
@@ -16,7 +16,7 @@ test('her sekme hatasız açılır', async ({ page }) => {
     ['Piyasa', 'Piyasa'],
     ['Analiz', 'Analiz'],
     ['Mesai', 'Fazla Mesai'],
-    ['Özet', 'Defter'],
+    ['Özet', 'TUDAR'],
   ]) {
     await page.getByRole('navigation').getByRole('button', { name: tab }).click()
     await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible()

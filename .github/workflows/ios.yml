@@ -39,9 +39,9 @@ jobs:
   testflight:
     needs: ci
     if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
-    # macos-26 arm64 kuyruğunda kapasite sorunu yaşandı; macos-15 üzerinde Xcode 26.x seçilir.
-    # App Store, iOS 26 SDK (Xcode 26) ile derlenmiş yüklemeleri istiyor.
-    runs-on: macos-15
+    # arm64 macOS kuyruğunda GitHub kapasite sorunu yaşıyor (iş hiç başlamadan iptal edildi);
+    # Intel makinesi kullanılır. App Store, iOS 26 SDK (Xcode 26) ile derlenmiş yüklemeleri istiyor.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     env:
       UPLOAD: ${{ github.event_name != 'pull_request' }}

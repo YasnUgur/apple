@@ -195,7 +195,7 @@ export function Dashboard() {
           hidden
           onChange={(e) => onImportFile(e.target.files?.[0])}
         />
-        {msg && <p className="empty" style={{ color: 'var(--teal-2)' }}>{msg}</p>}
+        {msg && <p className="empty" style={{ color: 'var(--positive)' }}>{msg}</p>}
         {err && <div className="insight">{err}</div>}
       </section>
     </div>

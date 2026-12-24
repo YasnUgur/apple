@@ -12,9 +12,9 @@ export default defineConfig({
       manifest: {
         name: 'TUDAR',
         short_name: 'TUDAR',
-        description: 'Kişisel finans ve yatırım takibi',
-        theme_color: '#0F5C4C',
-        background_color: '#EAF1EE',
+        description: 'Own your financial world. Kişisel finans ve varlık takibi.',
+        theme_color: '#000000',
+        background_color: '#000000',
         display: 'standalone',
         orientation: 'portrait',
         lang: 'tr',

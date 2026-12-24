@@ -39,7 +39,9 @@ jobs:
   testflight:
     needs: ci
     if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
-    runs-on: macos-26
+    # macos-26 arm64 kuyruğunda kapasite sorunu yaşandı; macos-15 üzerinde Xcode 26.x seçilir.
+    # App Store, iOS 26 SDK (Xcode 26) ile derlenmiş yüklemeleri istiyor.
+    runs-on: macos-15
     timeout-minutes: 45
     env:
       UPLOAD: ${{ github.event_name != 'pull_request' }}
@@ -53,8 +55,11 @@ jobs:
 
       - run: npm ci
 
-      - name: Xcode sürümü
-        run: xcodebuild -version
+      - name: Xcode 26 seç
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
 
       - name: Web uygulamasını native modda derle ve iOS projesine kopyala
         run: npm run build:native

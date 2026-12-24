@@ -1,6 +1,6 @@
-# Defter
+# TUDAR
 
-Kişisel finans ve varlık takibi uygulaması (PWA). Hedef: App Store'da yayınlanan bir iOS uygulaması.
+*Own your financial world.* Kişisel finans ve varlık takibi uygulaması (PWA, eski adı Defter). Hedef: App Store'da yayınlanan bir iOS uygulaması.
 
 **Canlı prototip:** https://yasnugur.github.io/apple/
 

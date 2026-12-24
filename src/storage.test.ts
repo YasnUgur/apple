@@ -52,7 +52,7 @@ describe('yedek', () => {
 
   it('başka uygulamanın dosyasını reddeder', () => {
     expect(() => parseBackup(JSON.stringify({ app: 'baska', data: {} }))).toThrow(
-      'Bu dosya Defter yedeği değil',
+      'Bu dosya TUDAR yedeği değil',
     )
   })
 })

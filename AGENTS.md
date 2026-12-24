@@ -1,6 +1,6 @@
-# Defter — geliştirici ve ajan talimatları
+# TUDAR — geliştirici ve ajan talimatları
 
-Kişisel finans uygulaması. React 19 + TypeScript + Vite PWA; ileride Capacitor ile iOS/Android.
+Kişisel finans uygulaması (eski adı Defter). Slogan: "Own your financial world." React 19 + TypeScript + Vite PWA; ileride Capacitor ile iOS/Android.
 Expo / React Native kullanılmıyor.
 
 ## Komutlar
@@ -30,4 +30,7 @@ Bir değişikliği bitmiş saymadan önce lint, typecheck, test ve e2e geçmeli.
   devam etmeli; bunun için test yazılır.
 - Arayüz metinleri Türkçedir.
 - API anahtarı, sertifika veya parola repoya ya da koda yazılmaz.
-- Ürün planı ve modül sırası: "Defter — Proje analizi ve ürün geliştirme yol haritası" dokümanı.
+- Ürün planı ve modül sırası: "Defter — Proje analizi ve ürün geliştirme yol haritası" ve
+  "TUDAR — Teknik değerlendirme raporu" dokümanları.
+- Uyumluluk: depolama anahtarı `apple-finans-v1` ve yedek kimliği `apple-finans` eski verinin
+  okunması için değiştirilmez; marka adı yalnızca görünen yerlerde kullanılır.

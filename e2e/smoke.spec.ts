@@ -54,3 +54,12 @@ test('gelir, varlık ve borç girişi net varlığa doğru yansır ve yenilemede
   await page.reload()
   await expect(page.locator('.hero-metric .value')).toHaveText('₺7.500')
 })
+
+test('gizlilik politikası sayfası yayında ve uygulamaya yönlendirilmez', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.getByRole('heading', { name: 'TUDAR' })).toBeVisible()
+  // Service worker etkinken de ayrı sayfa olarak açılmalı (index.html'e düşmemeli).
+  await page.goto('./gizlilik.html')
+  await expect(page.getByRole('heading', { name: 'Gizlilik Politikası', level: 1 })).toBeVisible()
+  await expect(page.getByText('yalnızca kendi cihazınızda')).toBeVisible()
+})

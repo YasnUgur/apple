@@ -2,7 +2,8 @@ name: iOS TestFlight
 
 # iOS paketini GitHub'ın macOS makinesinde derler, imzalar ve TestFlight'a yükler.
 # - pull_request: derler, imzalar ve imzayı doğrular (.ipa üretir), YÜKLEMEZ. İmzalamanın çalıştığını PR'da görürüz.
-# - main'e push ve elle çalıştırma: CI geçerse derler, imzalar ve TestFlight'a yükler.
+# - claude/** dallarına push: PR'daki gibi, yükleme yok.
+# - main'e push ve main'de elle çalıştırma: CI ve simülatör kontrolü geçerse TestFlight'a yükler.
 #
 # İmzalama: Xcode'un otomatik imzalaması + App Store Connect API anahtarı.
 # Dağıtım sertifikası ve provisioning profile Apple tarafında (bulutta) oluşturulur/yönetilir;
@@ -13,7 +14,8 @@ name: iOS TestFlight
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    # claude/** dallarında derler, simülatörde açar ve imzalar; yükleme yalnızca main'de.
+    branches: [main, 'claude/**']
   pull_request:
     paths:
       - 'ios/**'
@@ -32,19 +34,129 @@ concurrency:
 
 jobs:
   ci:
-    # PR'larda ci.yml zaten ayrıca çalışıyor.
-    if: github.event_name != 'pull_request'
+    # PR'larda ve geliştirme dallarında ci.yml zaten ayrıca çalışıyor.
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
 
-  testflight:
+  simulator:
+    # Uygulama iPhone simülatöründe açılıyor mu? Çökme ve JavaScript hatası olursa yükleme yapılmaz.
     needs: ci
     if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Xcode 26 seç
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Web uygulamasını native modda derle ve iOS projesine kopyala
+        run: npm run build:native
+
+      - name: Simülatör için derle
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify --renderer github-actions
+
+      - name: iPhone simülatöründe aç ve kontrol et
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Debug-iphonesimulator/App.app)
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devs = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds]
+          phones = [d for d in devs if d["name"].startswith("iPhone")]
+          print(phones[-1]["udid"])')
+          echo "Simülatör: $(xcrun simctl list devices | grep "$UDID")"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          # Uygulamanın kendi çıktısı (Capacitor JavaScript konsolunu buraya yazar). Sanal terminal
+          # (--console-pty) satır satır yazdırır; dosyaya yönlendirmede çıktı tamponda bekliyordu.
+          xcrun simctl launch --console-pty "$UDID" com.yasnugur.tudar > "$RUNNER_TEMP/app.log" 2>&1 &
+          # Capacitor konsol satırlarını sistem loguna (os_log) da yazar; iki kaynağa da bakılır.
+          collect() {
+            xcrun simctl spawn "$UDID" log show --last 5m --info --debug --style compact \
+              --predicate 'process == "App"' > "$RUNNER_TEMP/os.log" 2>/dev/null || true
+            cat "$RUNNER_TEMP/app.log" "$RUNNER_TEMP/os.log" > "$RUNNER_TEMP/all.log"
+          }
+          READY=""
+          for i in $(seq 1 18); do
+            sleep 5
+            collect
+            READY=$(grep -o 'TUDAR açıldı: [0-9]* sekme' "$RUNNER_TEMP/all.log" | head -1 || true)
+            [ -n "$READY" ] && break
+          done
+          sleep 3
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ekran.png"
+          # Küçük ekran görüntüsünü loga yaz (repo herkese açık; uygulama boş açılır, kişisel veri yok).
+          sips -Z 480 -s format jpeg -s formatOptions 45 "$RUNNER_TEMP/ekran.png" --out "$RUNNER_TEMP/ekran.jpg" >/dev/null
+          echo "EKRAN-OZET $(shasum -a 256 "$RUNNER_TEMP/ekran.jpg" | cut -d' ' -f1) $(base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | wc -c)"
+          base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | fold -w 4000 | sed 's/^/EKRAN /'
+          echo
+
+          echo "--- uygulama çıktısı (Capacitor) ---"
+          grep -E '⚡️|TUDAR|rror' "$RUNNER_TEMP/all.log" > "$RUNNER_TEMP/app-ozet.log" || true
+          echo "(uygulama çıktısı $(wc -l < "$RUNNER_TEMP/app.log") satır, sistem logu $(wc -l < "$RUNNER_TEMP/os.log") satır)"
+          head -40 "$RUNNER_TEMP/app-ozet.log"
+          echo "------------------------------------"
+
+          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q com.yasnugur.tudar; then
+            echo "::error title=Simülatör::Uygulama açıldıktan sonra kapandı (çökme)"
+            exit 1
+          fi
+          if [ -z "$READY" ]; then
+            echo "::error title=Simülatör::Arayüz 90 saniyede çizilmedi ya da açılış satırı okunamadı (TUDAR açıldı satırı gelmedi)"
+            exit 1
+          fi
+          TABS=$(echo "$READY" | grep -o '[0-9]*')
+          if [ "$TABS" -lt 5 ]; then
+            echo "::error title=Simülatör::Sekme çubuğu eksik çizildi: $READY"
+            exit 1
+          fi
+          if grep -E '⚡️ +\[error\]|Uncaught|TypeError|ReferenceError|SyntaxError' "$RUNNER_TEMP/all.log"; then
+            echo "::error title=Simülatör::Uygulamada JavaScript hatası var"
+            exit 1
+          fi
+          echo "Uygulama açık ve çalışıyor: $READY; JavaScript hatası yok."
+          echo "### Simülatör: $READY, JavaScript hatası yok" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-ekran
+          path: |
+            ${{ runner.temp }}/ekran.png
+            ${{ runner.temp }}/app.log
+            ${{ runner.temp }}/os.log
+          if-no-files-found: ignore
+
+  testflight:
+    needs: [ci, simulator]
+    if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && needs.simulator.result == 'success' }}
     # arm64 macOS kuyruğunda GitHub kapasite sorunu yaşıyor (iş hiç başlamadan iptal edildi);
     # Intel makinesi kullanılır. App Store, iOS 26 SDK (Xcode 26) ile derlenmiş yüklemeleri istiyor.
     runs-on: macos-26-intel
     timeout-minutes: 45
     env:
-      UPLOAD: ${{ github.event_name != 'pull_request' }}
+      UPLOAD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v4
 

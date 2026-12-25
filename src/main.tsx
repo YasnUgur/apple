@@ -12,3 +12,11 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// iOS paketinde açılış kontrolü: CI simülatörde bu satırı arar (Capacitor konsolu native çıktıya yazar).
+if (import.meta.env.MODE === 'native') {
+  window.setTimeout(() => {
+    const tabs = document.querySelectorAll('nav button').length
+    console.info(`TUDAR açıldı: ${tabs} sekme`)
+  }, 1500)
+}

@@ -17,6 +17,7 @@ import { monthLabel, shortDate, tl } from '../format'
 import { debtLabels } from '../labels'
 import { useStore } from '../store'
 import { createBackup, parseBackup, todayKey } from '../storage'
+import { shareFileNative } from '../nativeShare'
 
 export function Dashboard() {
   const { data, monthKey, setHideNetWorth, replaceData } = useStore()
@@ -44,6 +45,19 @@ export function Dashboard() {
     const json = createBackup(data)
     const blob = new Blob([json], { type: 'application/json' })
     const name = `tudar-yedek-${todayKey()}.json`
+
+    try {
+      if (await shareFileNative(name, json, 'TUDAR yedek')) {
+        setMsg('Yedek paylaşıldı / kaydedildi.')
+        return
+      }
+    } catch (e) {
+      // Kullanıcı paylaş menüsünü kapattıysa hata sayılmaz.
+      if (!(e instanceof Error && /cancel/i.test(e.message))) {
+        setErr('Yedek paylaşılamadı')
+      }
+      return
+    }
 
     const file = new File([blob], name, { type: 'application/json' })
     const nav = navigator as Navigator & {

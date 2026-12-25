@@ -17,7 +17,9 @@
   },
   "dependencies": {
     "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
     "@capacitor/ios": "9.2.1",
+    "@capacitor/share": "9.0.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "workbox-window": "^7.4.0"

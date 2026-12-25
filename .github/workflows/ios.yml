@@ -88,33 +88,45 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
-          xcrun simctl spawn "$UDID" log stream --level debug --style compact \
-            --predicate 'process == "App"' > "$RUNNER_TEMP/app.log" 2>&1 &
-          LOGPID=$!
+          # Uygulamanın kendi çıktısı (Capacitor JavaScript konsolunu buraya yazar)
+          xcrun simctl launch --stdout="$RUNNER_TEMP/app.log" --stderr="$RUNNER_TEMP/app.log" \
+            "$UDID" com.yasnugur.tudar
+          READY=""
+          for i in $(seq 1 45); do
+            READY=$(grep -o 'TUDAR açıldı: [0-9]* sekme' "$RUNNER_TEMP/app.log" | head -1 || true)
+            [ -n "$READY" ] && break
+            sleep 2
+          done
           sleep 3
-          xcrun simctl launch "$UDID" com.yasnugur.tudar
-          sleep 25
-          kill "$LOGPID" || true
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ekran.png"
+          echo "--- uygulama çıktısı (Capacitor) ---"
+          grep -E '⚡️|TUDAR|rror' "$RUNNER_TEMP/app.log" | head -40 || true
+          echo "------------------------------------"
 
           if ! xcrun simctl spawn "$UDID" launchctl list | grep -q com.yasnugur.tudar; then
             echo "::error title=Simülatör::Uygulama açıldıktan sonra kapandı (çökme)"
-            tail -50 "$RUNNER_TEMP/app.log"
             exit 1
           fi
-          # Capacitor, JavaScript konsolunu "⚡️  [error]" önekiyle native loga yazar.
-          if grep -E '\[error\]|Uncaught|TypeError|ReferenceError' "$RUNNER_TEMP/app.log"; then
+          if [ -z "$READY" ]; then
+            echo "::error title=Simülatör::Arayüz 90 saniyede çizilmedi (TUDAR açıldı satırı gelmedi)"
+            exit 1
+          fi
+          TABS=$(echo "$READY" | grep -o '[0-9]*')
+          if [ "$TABS" -lt 5 ]; then
+            echo "::error title=Simülatör::Sekme çubuğu eksik çizildi: $READY"
+            exit 1
+          fi
+          if grep -E '\[error\]|Uncaught|TypeError|ReferenceError|SyntaxError' "$RUNNER_TEMP/app.log"; then
             echo "::error title=Simülatör::Uygulamada JavaScript hatası var"
             exit 1
           fi
-          grep -E '⚡️' "$RUNNER_TEMP/app.log" | head -20 || true
-          echo "Uygulama açık ve çalışıyor; JavaScript hatası yok."
+          echo "Uygulama açık ve çalışıyor: $READY; JavaScript hatası yok."
+          echo "### Simülatör: $READY, JavaScript hatası yok" >> "$GITHUB_STEP_SUMMARY"
 
-          # Ekran görüntüsünü küçültüp loga yaz (repo herkese açık; görüntüde kişisel veri yok, uygulama boş açılır).
-          sips -Z 700 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/ekran.png" --out "$RUNNER_TEMP/ekran.jpg" >/dev/null
-          echo "EKRAN-BASLA"
-          base64 -i "$RUNNER_TEMP/ekran.jpg" | fold -w 76
-          echo "EKRAN-BITIR"
+          # Küçük ekran görüntüsünü loga yaz (repo herkese açık; uygulama boş açılır, kişisel veri yok).
+          sips -Z 480 -s format jpeg -s formatOptions 45 "$RUNNER_TEMP/ekran.png" --out "$RUNNER_TEMP/ekran.jpg" >/dev/null
+          echo "EKRAN-OZET $(shasum -a 256 "$RUNNER_TEMP/ekran.jpg" | cut -d' ' -f1) $(base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | wc -c)"
+          base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | fold -w 4000 | sed 's/^/EKRAN /'
 
       - uses: actions/upload-artifact@v4
         if: always()

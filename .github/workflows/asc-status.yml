@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/asc-status.yml'
       - '.github/scripts/asc_status.py'
+      - '.github/scripts/asc_api.py'
 
 permissions:
   contents: read
@@ -23,6 +24,7 @@ jobs:
           python-version: '3.12'
       - run: pip install --quiet 'PyJWT[crypto]==2.15.1'
       - name: Durumu oku
+        working-directory: .github/scripts
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -31,5 +33,5 @@ jobs:
           umask 077
           export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
           printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
-          python .github/scripts/asc_status.py
-          rm -f "$ASC_KEY_PATH"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          python asc_status.py

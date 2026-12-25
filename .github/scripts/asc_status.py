@@ -3,57 +3,10 @@
 Repo herkese açık olduğu için loglar da herkese açıktır: e-posta adresleri maskelenir,
 telefon numarası ve isim gibi kişisel bilgiler hiç yazdırılmaz.
 """
-import json
 import os
 import sys
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
 
-import jwt  # PyJWT
-
-BUNDLE_ID = 'com.yasnugur.tudar'
-API = 'https://api.appstoreconnect.apple.com'
-
-
-def token() -> str:
-    with open(os.environ['ASC_KEY_PATH']) as f:
-        key = f.read()
-    now = int(time.time())
-    return jwt.encode(
-        {'iss': os.environ['ASC_ISSUER_ID'], 'iat': now, 'exp': now + 1200, 'aud': 'appstoreconnect-v1'},
-        key,
-        algorithm='ES256',
-        headers={'kid': os.environ['ASC_KEY_ID'], 'typ': 'JWT'},
-    )
-
-
-TOKEN = token()
-
-
-def get(path: str, params: dict | None = None) -> dict:
-    url = API + path + ('?' + urllib.parse.urlencode(params) if params else '')
-    req = urllib.request.Request(url, headers={'Authorization': f'Bearer {TOKEN}'})
-    try:
-        with urllib.request.urlopen(req) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:
-        body = e.read().decode(errors='replace')
-        try:
-            errs = json.loads(body).get('errors', [])
-            detail = '; '.join(f"{x.get('code')}: {x.get('detail')}" for x in errs)
-        except ValueError:
-            detail = body[:300]
-        return {'_error': f'HTTP {e.code} {detail}'}
-
-
-def mask(email: str | None) -> str:
-    if not email or '@' not in email:
-        return '(yok)'
-    name, domain = email.split('@', 1)
-    return name[:2] + '***@' + domain
-
+from asc_api import BUNDLE_ID, get, mask
 
 out: list[str] = []
 

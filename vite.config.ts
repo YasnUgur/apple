@@ -44,6 +44,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         navigateFallback: '/apple/index.html',
+        // Ayrı statik sayfalar uygulama kabuğuna yönlendirilmez.
+        navigateFallbackDenylist: [/\/gizlilik\.html$/],
       },
     }),
   ],

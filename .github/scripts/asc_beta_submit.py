@@ -8,6 +8,7 @@ import sys
 from asc_api import app_id, call, get
 
 GROUP = 'Aile'
+PRIVACY_URL = 'https://yasnugur.github.io/apple/gizlilik.html'
 PUBLIC_LINK_LIMIT = 30
 WHAT_TO_TEST = ('İlk sürüm: tüm sekmeleri deneyin, kayıt ekleyip silin, '
                 'yedekten geri yüklemeyi test edin.')
@@ -44,6 +45,14 @@ if 'data' in rd and not rd['data']['attributes'].get('notes'):
     step('İnceleme notu', call('PATCH', f"/v1/betaAppReviewDetails/{rd['data']['id']}", body={
         'data': {'type': 'betaAppReviewDetails', 'id': rd['data']['id'],
                  'attributes': {'notes': REVIEW_NOTES, 'demoAccountRequired': False}}}))
+
+# 1b. Gizlilik politikası adresi (Test Information)
+for loc in get(f'/v1/apps/{aid}/betaAppLocalizations').get('data', []):
+    if not loc['attributes'].get('privacyPolicyUrl'):
+        step(f"Gizlilik politikası adresi ({loc['attributes'].get('locale')})",
+             call('PATCH', f"/v1/betaAppLocalizations/{loc['id']}", body={'data': {
+                 'type': 'betaAppLocalizations', 'id': loc['id'],
+                 'attributes': {'privacyPolicyUrl': PRIVACY_URL}}}))
 
 # 2. "What to Test" (tr)
 locs = get(f'/v1/builds/{bid}/betaBuildLocalizations')

@@ -88,9 +88,9 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
-          # Uygulamanın kendi çıktısı (Capacitor JavaScript konsolunu buraya yazar)
-          xcrun simctl launch --stdout="$RUNNER_TEMP/app.log" --stderr="$RUNNER_TEMP/app.log" \
-            "$UDID" com.yasnugur.tudar
+          # Uygulamanın kendi çıktısı (Capacitor JavaScript konsolunu buraya yazar). Sanal terminal
+          # (--console-pty) satır satır yazdırır; dosyaya yönlendirmede çıktı tamponda bekliyordu.
+          xcrun simctl launch --console-pty "$UDID" com.yasnugur.tudar > "$RUNNER_TEMP/app.log" 2>&1 &
           READY=""
           for i in $(seq 1 45); do
             READY=$(grep -o 'TUDAR açıldı: [0-9]* sekme' "$RUNNER_TEMP/app.log" | head -1 || true)
@@ -99,8 +99,14 @@ jobs:
           done
           sleep 3
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ekran.png"
+          # Küçük ekran görüntüsünü loga yaz (repo herkese açık; uygulama boş açılır, kişisel veri yok).
+          sips -Z 480 -s format jpeg -s formatOptions 45 "$RUNNER_TEMP/ekran.png" --out "$RUNNER_TEMP/ekran.jpg" >/dev/null
+          echo "EKRAN-OZET $(shasum -a 256 "$RUNNER_TEMP/ekran.jpg" | cut -d' ' -f1) $(base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | wc -c)"
+          base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | fold -w 4000 | sed 's/^/EKRAN /'
+
           echo "--- uygulama çıktısı (Capacitor) ---"
-          grep -E '⚡️|TUDAR|rror' "$RUNNER_TEMP/app.log" | head -40 || true
+          grep -E '⚡️|TUDAR|rror' "$RUNNER_TEMP/app.log" > "$RUNNER_TEMP/app-ozet.log" || true
+          head -40 "$RUNNER_TEMP/app-ozet.log"
           echo "------------------------------------"
 
           if ! xcrun simctl spawn "$UDID" launchctl list | grep -q com.yasnugur.tudar; then
@@ -122,11 +128,6 @@ jobs:
           fi
           echo "Uygulama açık ve çalışıyor: $READY; JavaScript hatası yok."
           echo "### Simülatör: $READY, JavaScript hatası yok" >> "$GITHUB_STEP_SUMMARY"
-
-          # Küçük ekran görüntüsünü loga yaz (repo herkese açık; uygulama boş açılır, kişisel veri yok).
-          sips -Z 480 -s format jpeg -s formatOptions 45 "$RUNNER_TEMP/ekran.png" --out "$RUNNER_TEMP/ekran.jpg" >/dev/null
-          echo "EKRAN-OZET $(shasum -a 256 "$RUNNER_TEMP/ekran.jpg" | cut -d' ' -f1) $(base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | wc -c)"
-          base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | fold -w 4000 | sed 's/^/EKRAN /'
 
       - uses: actions/upload-artifact@v4
         if: always()

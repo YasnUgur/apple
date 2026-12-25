@@ -91,11 +91,18 @@ jobs:
           # Uygulamanın kendi çıktısı (Capacitor JavaScript konsolunu buraya yazar). Sanal terminal
           # (--console-pty) satır satır yazdırır; dosyaya yönlendirmede çıktı tamponda bekliyordu.
           xcrun simctl launch --console-pty "$UDID" com.yasnugur.tudar > "$RUNNER_TEMP/app.log" 2>&1 &
+          # Capacitor konsol satırlarını sistem loguna (os_log) da yazar; iki kaynağa da bakılır.
+          collect() {
+            xcrun simctl spawn "$UDID" log show --last 5m --info --debug --style compact \
+              --predicate 'process == "App"' > "$RUNNER_TEMP/os.log" 2>/dev/null || true
+            cat "$RUNNER_TEMP/app.log" "$RUNNER_TEMP/os.log" > "$RUNNER_TEMP/all.log"
+          }
           READY=""
-          for i in $(seq 1 45); do
-            READY=$(grep -o 'TUDAR açıldı: [0-9]* sekme' "$RUNNER_TEMP/app.log" | head -1 || true)
+          for i in $(seq 1 18); do
+            sleep 5
+            collect
+            READY=$(grep -o 'TUDAR açıldı: [0-9]* sekme' "$RUNNER_TEMP/all.log" | head -1 || true)
             [ -n "$READY" ] && break
-            sleep 2
           done
           sleep 3
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ekran.png"
@@ -103,9 +110,11 @@ jobs:
           sips -Z 480 -s format jpeg -s formatOptions 45 "$RUNNER_TEMP/ekran.png" --out "$RUNNER_TEMP/ekran.jpg" >/dev/null
           echo "EKRAN-OZET $(shasum -a 256 "$RUNNER_TEMP/ekran.jpg" | cut -d' ' -f1) $(base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | wc -c)"
           base64 -i "$RUNNER_TEMP/ekran.jpg" | tr -d '\n' | fold -w 4000 | sed 's/^/EKRAN /'
+          echo
 
           echo "--- uygulama çıktısı (Capacitor) ---"
-          grep -E '⚡️|TUDAR|rror' "$RUNNER_TEMP/app.log" > "$RUNNER_TEMP/app-ozet.log" || true
+          grep -E '⚡️|TUDAR|rror' "$RUNNER_TEMP/all.log" > "$RUNNER_TEMP/app-ozet.log" || true
+          echo "(uygulama çıktısı $(wc -l < "$RUNNER_TEMP/app.log") satır, sistem logu $(wc -l < "$RUNNER_TEMP/os.log") satır)"
           head -40 "$RUNNER_TEMP/app-ozet.log"
           echo "------------------------------------"
 
@@ -114,7 +123,7 @@ jobs:
             exit 1
           fi
           if [ -z "$READY" ]; then
-            echo "::error title=Simülatör::Arayüz 90 saniyede çizilmedi (TUDAR açıldı satırı gelmedi)"
+            echo "::error title=Simülatör::Arayüz 90 saniyede çizilmedi ya da açılış satırı okunamadı (TUDAR açıldı satırı gelmedi)"
             exit 1
           fi
           TABS=$(echo "$READY" | grep -o '[0-9]*')
@@ -122,7 +131,7 @@ jobs:
             echo "::error title=Simülatör::Sekme çubuğu eksik çizildi: $READY"
             exit 1
           fi
-          if grep -E '\[error\]|Uncaught|TypeError|ReferenceError|SyntaxError' "$RUNNER_TEMP/app.log"; then
+          if grep -E '⚡️ +\[error\]|Uncaught|TypeError|ReferenceError|SyntaxError' "$RUNNER_TEMP/all.log"; then
             echo "::error title=Simülatör::Uygulamada JavaScript hatası var"
             exit 1
           fi
@@ -136,6 +145,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ekran.png
             ${{ runner.temp }}/app.log
+            ${{ runner.temp }}/os.log
           if-no-files-found: ignore
 
   testflight:

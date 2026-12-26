@@ -1,0 +1,39 @@
+name: TestFlight harici test ve inceleme
+
+# "Aile" harici test grubunu (herkese açık bağlantı, en fazla 30 kişi) hazırlar, son geçerli
+# derlemeyi ekler ve Apple'ın beta incelemesine gönderir. Tekrar çalıştırmak güvenlidir.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/asc-beta-submit.yml'
+      - '.github/scripts/asc_beta_submit.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asc-beta-submit
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet 'PyJWT[crypto]==2.15.1'
+      - name: Grubu hazırla ve incelemeye gönder
+        working-directory: .github/scripts
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          umask 077
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          python asc_beta_submit.py

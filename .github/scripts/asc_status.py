@@ -71,7 +71,8 @@ for l in locs.get('data', []):
     a = l['attributes']
     p(f"- {a.get('locale')}: açıklama={'var' if a.get('description') else 'YOK'} · "
       f"geri bildirim e-postası={'var' if a.get('feedbackEmail') else 'YOK'} · "
-      f"gizlilik URL={'var' if a.get('privacyPolicyUrl') else 'yok'}")
+      f"gizlilik URL={'var' if a.get('privacyPolicyUrl') else 'yok'} · açıklama uzunluğu={len(a.get('description') or '')} · "
+      f"e-posta biçimi geçerli={'@' in (a.get('feedbackEmail') or '')}")
 if not locs.get('data'):
     p(f"- kayıt yok {locs.get('_error', '')}")
 rd = get(f'/v1/apps/{app_id}/betaAppReviewDetail')
@@ -79,6 +80,13 @@ if 'data' in rd:
     a = rd['data']['attributes']
     filled = {k: bool(a.get(k)) for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail', 'notes')}
     p(f"- inceleme iletişim bilgileri: {filled} · giriş gerekli={a.get('demoAccountRequired')}")
+    # Biçim kontrolü: değerler yazdırılmaz (loglar herkese açık).
+    import re
+    phone = a.get('contactPhone') or ''
+    email = a.get('contactEmail') or ''
+    p(f"- telefon biçimi: '+' ile başlıyor={phone.startswith('+')} · rakam sayısı={len(re.sub(r'[^0-9]', '', phone))} · "
+      f"boşluk/tire/parantez var={bool(re.search(r'[ ()-]', phone))} · e-posta biçimi geçerli={bool(re.fullmatch(r'[^@ ]+@[^@ ]+[.][^@ ]+', email))} · "
+      f"ad uzunluğu={len(a.get('contactFirstName') or '')}/{len(a.get('contactLastName') or '')} · not uzunluğu={len(a.get('notes') or '')}")
 else:
     p(f"- inceleme bilgileri okunamadı: {rd.get('_error')}")
 bal = get(f'/v1/apps/{app_id}/betaLicenseAgreement')

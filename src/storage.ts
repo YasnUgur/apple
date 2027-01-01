@@ -41,6 +41,7 @@ export const defaultData = (): AppData => ({
   overtimeSettings: defaultOvertimeSettings(),
   market: defaultMarket(),
   hideNetWorth: false,
+  appLock: false,
 })
 
 export function currentMonthKey(d = new Date()): string {
@@ -140,6 +141,7 @@ export function normalizeData(raw: unknown): AppData {
       .filter((o): o is OvertimeEntry => o !== null),
     overtimeSettings: normalizeOvertimeSettings(body.overtimeSettings),
     hideNetWorth: Boolean(body.hideNetWorth),
+    appLock: body.appLock === true,
     lastBackupAt:
       typeof body.lastBackupAt === 'string' && DATE_RE.test(body.lastBackupAt) ? body.lastBackupAt : undefined,
   }

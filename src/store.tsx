@@ -62,6 +62,7 @@ type Store = {
   setHideNetWorth: (v: boolean) => void
   /** Yedek alındı: hatırlatma sayacını sıfırlar. */
   markBackup: () => void
+  setAppLock: (v: boolean) => void
   replaceData: (next: AppData) => void
 }
 
@@ -209,6 +210,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, hideNetWorth: v }))
   }, [])
 
+  const setAppLock = useCallback((v: boolean) => {
+    setData((d) => ({ ...d, appLock: v }))
+  }, [])
+
   const markBackup = useCallback(() => {
     setData((d) => ({ ...d, lastBackupAt: todayKey() }))
   }, [])
@@ -239,6 +244,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMarket,
       setHideNetWorth,
       markBackup,
+      setAppLock,
       replaceData,
     }),
     [
@@ -261,6 +267,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMarket,
       setHideNetWorth,
       markBackup,
+      setAppLock,
       replaceData,
     ],
   )

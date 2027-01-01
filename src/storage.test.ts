@@ -86,3 +86,11 @@ describe('son yedek tarihi (lastBackupAt)', () => {
     expect(normalizeData({ lastBackupAt: 'dün' }).lastBackupAt).toBeUndefined()
   })
 })
+
+describe('açılış kilidi (appLock)', () => {
+  it('eski veride kapalıdır; yalnızca true değeri açar', () => {
+    expect(normalizeData({}).appLock).toBe(false)
+    expect(normalizeData({ appLock: true }).appLock).toBe(true)
+    expect(normalizeData({ appLock: 'evet' }).appLock).toBe(false)
+  })
+})

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   investmentPortfolioValue,
   netWorth,
@@ -19,13 +19,32 @@ import { useStore } from '../store'
 import { createBackup, parseBackup, todayKey } from '../storage'
 import { shareFileNative } from '../nativeShare'
 import { backupReminder } from '../backupReminder'
+import { biometryLabel, lockStatus, unlock, type LockStatus } from '../appLock'
 import type { TabId } from '../types'
 
 export function Dashboard({ onNavigate }: { onNavigate?: (tab: TabId) => void } = {}) {
-  const { data, monthKey, setHideNetWorth, replaceData, markBackup } = useStore()
+  const { data, monthKey, setHideNetWorth, replaceData, markBackup, setAppLock } = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  const [lock, setLock] = useState<LockStatus | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    void lockStatus().then((s) => alive && setLock(s))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const toggleLock = async () => {
+    if (data.appLock) {
+      setAppLock(false)
+      return
+    }
+    // Açmadan önce bir kez doğrula: çalıştığından emin ol, başkası açamasın.
+    if (await unlock(`${biometryLabel(lock?.biometry ?? 'none')} kilidini açmak için doğrula`)) setAppLock(true)
+  }
 
   const assets = totalAssets(data.assets, data.market)
   const debts = totalDebts(data.debts)
@@ -264,6 +283,21 @@ export function Dashboard({ onNavigate }: { onNavigate?: (tab: TabId) => void } 
         {msg && <p className="empty" style={{ color: 'var(--positive)' }}>{msg}</p>}
         {err && <div className="insight">{err}</div>}
       </section>
+
+      {(lock?.available || data.appLock) && (
+        <section className="panel">
+          <h2>Güvenlik</h2>
+          <p className="sub">
+            Açılışta ve uygulamaya geri dönünce {biometryLabel(lock?.biometry ?? 'none')} iste. Tanınmazsan
+            cihaz şifrenle açabilirsin.
+          </p>
+          <button className="btn secondary" type="button" aria-pressed={data.appLock} onClick={() => void toggleLock()}>
+            {data.appLock
+              ? `${biometryLabel(lock?.biometry ?? 'none')} kilidini kapat`
+              : `${biometryLabel(lock?.biometry ?? 'none')} kilidini aç`}
+          </button>
+        </section>
+      )}
     </div>
   )
 }

@@ -104,6 +104,8 @@ export type AppData = {
   overtimeSettings: OvertimeSettings
   market: MarketRates
   hideNetWorth: boolean
+  /** Açılışta Face ID / cihaz şifresi iste (yalnızca iOS uygulamasında). */
+  appLock: boolean
   /** Son yedek tarihi (YYYY-MM-DD); yedek hatırlatması için. */
   lastBackupAt?: string
 }

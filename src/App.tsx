@@ -5,7 +5,8 @@ import { Dashboard } from './screens/Dashboard'
 import { Market } from './screens/Market'
 import { Monthly } from './screens/Monthly'
 import { Overtime } from './screens/Overtime'
-import { StoreProvider } from './store'
+import { LockGate } from './LockGate'
+import { StoreProvider, useStore } from './store'
 import type { TabId } from './types'
 
 const tabs: { id: TabId; label: string; icon: string }[] = [
@@ -27,9 +28,10 @@ function Icon({ d }: { d: string }) {
 
 function Shell() {
   const [tab, setTab] = useState<TabId>('dashboard')
+  const { data } = useStore()
 
   return (
-    <>
+    <LockGate enabled={data.appLock}>
       <main className="app">
         {tab === 'dashboard' && <Dashboard onNavigate={setTab} />}
         {tab === 'monthly' && <Monthly />}
@@ -51,7 +53,7 @@ function Shell() {
           </button>
         ))}
       </nav>
-    </>
+    </LockGate>
   )
 }
 

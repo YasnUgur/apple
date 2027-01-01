@@ -185,3 +185,18 @@ describe('yedek hatırlatması', () => {
     expect(screen.getByText(/Son yedek:/)).toBeInTheDocument()
   })
 })
+
+describe('ilk açılış rehberi', () => {
+  it('boş uygulamada gösterilir, ilgili sekmeye götürür ve veri girilince kaybolur', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const guide = section('Başlarken')
+    await user.click(within(guide).getByRole('button', { name: 'Kayıt ekle' }))
+    expect(screen.getByRole('heading', { name: 'Aylık Finans' })).toBeInTheDocument()
+
+    await user.type(within(section('Gelir ekle')).getByPlaceholderText('0'), '100')
+    await user.click(screen.getByRole('button', { name: 'Gelir ekle' }))
+    await user.click(screen.getByRole('button', { name: 'Özet' }))
+    expect(screen.queryByRole('heading', { name: 'Başlarken' })).not.toBeInTheDocument()
+  })
+})

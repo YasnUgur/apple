@@ -19,8 +19,9 @@ import { useStore } from '../store'
 import { createBackup, parseBackup, todayKey } from '../storage'
 import { shareFileNative } from '../nativeShare'
 import { backupReminder } from '../backupReminder'
+import type { TabId } from '../types'
 
-export function Dashboard() {
+export function Dashboard({ onNavigate }: { onNavigate?: (tab: TabId) => void } = {}) {
   const { data, monthKey, setHideNetWorth, replaceData, markBackup } = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
@@ -126,6 +127,42 @@ export function Dashboard() {
           {data.hideNetWorth ? 'Net varlığı göster' : 'Net varlığı gizle'}
         </button>
       </header>
+
+      {!hasData && (
+        <section className="panel onboarding" aria-labelledby="onboarding-title">
+          <h2 id="onboarding-title">Başlarken</h2>
+          <p className="sub">Üç adımda finansal tablonu oluştur. Verilerin yalnızca bu cihazda saklanır.</p>
+          <ol className="steps">
+            <li>
+              <div>
+                <strong>Varlıklarını ekle</strong>
+                <span>Banka, nakit, altın ve döviz</span>
+              </div>
+              <button className="btn secondary" type="button" onClick={() => onNavigate?.('assets')}>
+                Varlık ekle
+              </button>
+            </li>
+            <li>
+              <div>
+                <strong>Kartlarını ve borçlarını gir</strong>
+                <span>Kartla harcadıkça borç kendiliğinden güncellenir</span>
+              </div>
+              <button className="btn secondary" type="button" onClick={() => onNavigate?.('assets')}>
+                Borç ekle
+              </button>
+            </li>
+            <li>
+              <div>
+                <strong>Bu ayın gelir ve giderlerini yaz</strong>
+                <span>Tasarrufun ve net varlığın burada görünür</span>
+              </div>
+              <button className="btn secondary" type="button" onClick={() => onNavigate?.('monthly')}>
+                Kayıt ekle
+              </button>
+            </li>
+          </ol>
+        </section>
+      )}
 
       <section className="hero-metric">
         <div className="label">Net varlık</div>

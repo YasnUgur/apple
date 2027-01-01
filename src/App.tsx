@@ -31,7 +31,7 @@ function Shell() {
   return (
     <>
       <main className="app">
-        {tab === 'dashboard' && <Dashboard />}
+        {tab === 'dashboard' && <Dashboard onNavigate={setTab} />}
         {tab === 'monthly' && <Monthly />}
         {tab === 'overtime' && <Overtime />}
         {tab === 'assets' && <Assets />}

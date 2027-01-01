@@ -1,0 +1,184 @@
+name: iOS Ad Hoc kurulum
+
+# TestFlight'ı beklemeden uygulamayı kayıtlı iPhone'a doğrudan kurmak için.
+# 1. IPHONE_UDID secret'ındaki cihazı Apple hesabına kaydeder (UDID loglara yazılmaz).
+# 2. Uygulamayı Ad Hoc (release-testing) imzasıyla derler; profil yalnızca kayıtlı cihazları içerir.
+# 3. .ipa ve kurulum manifestini "adhoc" adlı GitHub Release'e koyar. iPhone'da Safari'den
+#    itms-services bağlantısıyla kurulur. Dosya herkese açıktır ama yalnızca kayıtlı cihaza kurulabilir.
+#
+# Gerekli secret'lar: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, IPHONE_UDID
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - '.github/workflows/ios-adhoc.yml'
+      - '.github/scripts/asc_register_device.py'
+
+permissions:
+  contents: write # yalnızca "adhoc" Release'ine dosya yüklemek için
+
+concurrency:
+  group: ios-adhoc
+  cancel-in-progress: true
+
+jobs:
+  adhoc:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: App Store Connect API anahtarını geçici dosyaya yaz
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          grep -q 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/AuthKey.p8" || { echo "::error title=ASC_KEY_P8::Geçersiz anahtar"; exit 1; }
+
+      - name: iPhone'u Apple hesabına kaydet
+        working-directory: .github/scripts
+        env:
+          IPHONE_UDID: ${{ secrets.IPHONE_UDID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+        run: |
+          python3 -m pip install --quiet 'PyJWT[crypto]==2.15.1'
+          python3 asc_register_device.py
+
+      - name: Xcode 26 seç
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Web uygulamasını native modda derle ve iOS projesine kopyala
+        run: npm run build:native
+
+      - name: Arşivle (imzasız)
+        run: |
+          set -o pipefail
+          echo "MARKETING_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          MARKETING_VERSION=$(node -p "require('./package.json').version")
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/TUDAR.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PRODUCT_BUNDLE_IDENTIFIER=com.yasnugur.tudar \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            | xcbeautify --renderer github-actions
+
+      - name: Ad Hoc imzala ve .ipa üret
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>release-testing</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>thinning</key><string>&lt;none&gt;</string>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/TUDAR.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | xcbeautify --renderer github-actions
+
+      - name: İmza ve profil kontrolü
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IPHONE_UDID: ${{ secrets.IPHONE_UDID }}
+        run: |
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          test -f "$IPA" || { echo "::error title=IPA::.ipa üretilmedi"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/ipa" && unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+          APP=$(ls -d "$RUNNER_TEMP"/ipa/Payload/*.app | head -1)
+          codesign --verify --deep --strict "$APP"
+          codesign -dvv "$APP" 2>&1 | grep '^Authority=' | head -1
+          security cms -D -i "$APP/embedded.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
+          [ "$PROFILE_TEAM" = "$APPLE_TEAM_ID" ] || { echo "::error title=Profil::Ekip eşleşmiyor"; exit 1; }
+          # UDID'yi yazdırmadan profilde olup olmadığını kontrol et.
+          WANT=$(printf '%s' "$IPHONE_UDID" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+          [ ${#WANT} -eq 24 ] && WANT="${WANT:0:8}-${WANT:8}"
+          COUNT=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$RUNNER_TEMP/profile.plist" | grep -c '[0-9A-Fa-f]' || true)
+          if /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$RUNNER_TEMP/profile.plist" | tr '[:lower:]' '[:upper:]' | grep -qF "$WANT"; then
+            echo "Profil: $(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist") · $COUNT cihaz · iPhone profilde ✓"
+          else
+            echo "::error title=Profil::iPhone Ad Hoc profilinde yok ($COUNT cihaz)"; exit 1
+          fi
+          cp "$IPA" "$RUNNER_TEMP/TUDAR.ipa"
+
+      - name: Kurulum manifestini hazırla ve Release'e yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/adhoc"
+          cat > "$RUNNER_TEMP/manifest.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>items</key>
+            <array>
+              <dict>
+                <key>assets</key>
+                <array>
+                  <dict>
+                    <key>kind</key><string>software-package</string>
+                    <key>url</key><string>${BASE}/TUDAR.ipa</string>
+                  </dict>
+                </array>
+                <key>metadata</key>
+                <dict>
+                  <key>bundle-identifier</key><string>com.yasnugur.tudar</string>
+                  <key>bundle-version</key><string>${MARKETING_VERSION}</string>
+                  <key>kind</key><string>software</string>
+                  <key>title</key><string>TUDAR</string>
+                </dict>
+              </dict>
+            </array>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint "$RUNNER_TEMP/manifest.plist"
+          if ! gh release view adhoc >/dev/null 2>&1; then
+            gh release create adhoc --prerelease --target "$GITHUB_SHA" --title "TUDAR Ad Hoc (test iPhone'u)" \
+              --notes "Yalnızca kayıtlı test iPhone'una kurulabilen Ad Hoc derleme. Kurulum: iPhone'da Safari'ye itms-services bağlantısını yapıştırın."
+          fi
+          gh release upload adhoc "$RUNNER_TEMP/TUDAR.ipa" "$RUNNER_TEMP/manifest.plist" --clobber
+          echo "### Ad Hoc derleme hazır: ${MARKETING_VERSION} (${{ github.run_number }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Kurulum (iPhone Safari): \`itms-services://?action=download-manifest&url=${BASE}/manifest.plist\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Geçici dosyaları sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/profile.plist"

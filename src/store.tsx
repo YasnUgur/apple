@@ -30,6 +30,7 @@ import {
   upsertById,
 } from './storage'
 import { applyEntry, payDebt as payDebtPure, revertEntry } from './entryEffects'
+import { haptic } from './haptics'
 import {
   flushNativeCopy,
   mirrorToNative,
@@ -103,6 +104,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const addEntry = useCallback((e: Omit<FinanceEntry, 'id' | 'createdAt'>) => {
+    void haptic('light')
     setData((d) => {
       const date = e.date || todayKey()
       const entry: FinanceEntry = {
@@ -118,6 +120,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const removeEntry = useCallback((id: string) => {
+    void haptic('medium')
     setData((d) => {
       const entry = d.entries.find((x) => x.id === id)
       const { assets, debts } = entry ? revertEntry(d, entry) : d
@@ -131,6 +134,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const addAsset = useCallback((a: Omit<Asset, 'id'>) => {
+    void haptic('light')
     setData((d) => ({
       ...d,
       assets: upsertAsset(d.assets, { ...a, id: uid() }),
@@ -142,10 +146,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const removeAsset = useCallback((id: string) => {
+    void haptic('medium')
     setData((d) => ({ ...d, assets: d.assets.filter((x) => x.id !== id) }))
   }, [])
 
   const addDebt = useCallback((d: Omit<Debt, 'id'>) => {
+    void haptic('light')
     setData((prev) => ({ ...prev, debts: [...prev.debts, { ...d, id: uid() }] }))
   }, [])
 
@@ -154,14 +160,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const removeDebt = useCallback((id: string) => {
+    void haptic('medium')
     setData((prev) => ({ ...prev, debts: prev.debts.filter((x) => x.id !== id) }))
   }, [])
 
   const payDebt = useCallback((id: string, amount: number) => {
+    void haptic('success')
     setData((prev) => ({ ...prev, debts: payDebtPure(prev.debts, id, amount) }))
   }, [])
 
   const addOvertime = useCallback((o: Omit<OvertimeEntry, 'id' | 'month' | 'paid'>) => {
+    void haptic('light')
     setData((prev) => ({
       ...prev,
       overtime: [...prev.overtime, { ...o, id: uid(), month: monthFromDate(o.date), paid: false }],
@@ -169,6 +178,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const removeOvertime = useCallback((id: string) => {
+    void haptic('medium')
     setData((prev) => ({ ...prev, overtime: prev.overtime.filter((x) => x.id !== id) }))
   }, [])
 

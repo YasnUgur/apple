@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { tl } from './format'
 
@@ -93,5 +93,51 @@ describe('fazla mesai', () => {
     await user.click(screen.getByRole('button', { name: 'Mesai ekle' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Önce ayarlardan saat ücretini gir.')
     expect(stored().overtime ?? []).toEqual([])
+  })
+})
+
+describe('kart borcu akışı', () => {
+  const addCard = async (user: ReturnType<typeof userEvent.setup>, amount: string) => {
+    await user.click(screen.getByRole('button', { name: 'Varlık' }))
+    const debtForm = section('Borç ekle')
+    await user.type(within(debtForm).getByPlaceholderText('Örn. Bonus kart'), 'Bonus kart')
+    await user.type(within(debtForm).getByPlaceholderText('0'), amount)
+    await user.click(within(debtForm).getByRole('button', { name: 'Borç ekle' }))
+  }
+
+  it('kartla yapılan gider kart borcunu artırır, silinince geri alır', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await addCard(user, '1.000')
+
+    await user.click(screen.getByRole('button', { name: 'Aylık' }))
+    await user.click(screen.getByRole('button', { name: 'Gider' }))
+    const form = section('Gider ekle')
+    await user.selectOptions(within(form).getByLabelText('Ödeme yöntemi'), 'Kart: Bonus kart')
+    await user.type(within(form).getByPlaceholderText('0'), '250,50')
+    await user.click(screen.getByRole('button', { name: 'Gider ekle' }))
+
+    expect(stored().entries).toHaveLength(1)
+    expect(stored().entries[0].kind).toBe('expense')
+    expect(stored().debts[0].amount).toBe(1250.5)
+    expect(section('Bu ay · Gider')).toHaveTextContent('kart: Bonus kart')
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(within(section('Bu ay · Gider')).getByRole('button', { name: 'Sil' }))
+    expect(stored().debts[0].amount).toBe(1000)
+  })
+
+  it('borç ödemesi borcu düşer ve gider yazmaz', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await addCard(user, '1.000')
+
+    const debts = section('Borçlarım')
+    await user.click(within(debts).getByRole('button', { name: 'Ödeme yap' }))
+    await user.type(within(debts).getByLabelText('Ödenen tutar (TL)'), '400')
+    await user.click(within(debts).getByRole('button', { name: 'Borçtan düş' }))
+
+    expect(stored().debts[0].amount).toBe(600)
+    expect(stored().entries).toEqual([])
   })
 })

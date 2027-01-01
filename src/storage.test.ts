@@ -56,3 +56,17 @@ describe('yedek', () => {
     )
   })
 })
+
+describe('kart bağlantısı (debtId)', () => {
+  it('eski kayıtlar debtId olmadan okunur; geçerli debtId korunur, bozuk olan atılır', () => {
+    const data = normalizeData({
+      entries: [
+        { id: 'a', month: '2027-01', date: '2027-01-02', kind: 'expense', category: 'Market', amount: 10, note: '', createdAt: '' },
+        { id: 'b', month: '2027-01', date: '2027-01-03', kind: 'expense', category: 'Market', amount: 20, note: '', createdAt: '', debtId: 'k' },
+        { id: 'c', month: '2027-01', date: '2027-01-04', kind: 'expense', category: 'Market', amount: 30, note: '', createdAt: '', debtId: 5 },
+      ],
+    })
+    expect(data.entries.map((e) => e.debtId)).toEqual([undefined, 'k', undefined])
+    expect('debtId' in data.entries[0]).toBe(false)
+  })
+})

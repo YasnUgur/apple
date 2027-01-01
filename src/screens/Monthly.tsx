@@ -15,6 +15,7 @@ import {
 } from '../labels'
 import { useStore } from '../store'
 import { monthFromDate, todayKey } from '../storage'
+import { cardDebts } from '../entryEffects'
 import type { EntryKind, GoldType } from '../types'
 
 const goldTypes = Object.keys(goldLabels) as GoldType[]
@@ -29,6 +30,8 @@ export function Monthly() {
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(todayKey)
+  /** Giderin ödendiği kart; boşsa nakit / banka. */
+  const [payCard, setPayCard] = useState('')
 
   // Ay değişince seçili günü o aya taşı; gün o ayda yoksa ayın son gününe çek.
   useEffect(() => {
@@ -38,6 +41,9 @@ export function Monthly() {
   const cats = categoriesFor(kind)
   const isGoldInvest = kind === 'investment' && category === 'Altın'
   const isCardExpense = kind === 'expense' && category === 'Kredi kartı'
+  const cards = cardDebts(data.debts)
+  const cardId = kind === 'expense' && cards.some((c) => c.id === payCard) ? payCard : ''
+  const cardName = (id?: string) => data.debts.find((d) => d.id === id)?.name
   const qty = parseAmount(quantity) || 0
   const price = parseAmount(unitPrice) || 0
   const goldTotal = qty > 0 && price > 0 ? qty * price : 0
@@ -93,6 +99,7 @@ export function Monthly() {
       category,
       amount: n,
       note: note.trim(),
+      ...(cardId ? { debtId: cardId } : {}),
     })
     setAmount('')
     setNote('')
@@ -160,8 +167,8 @@ export function Monthly() {
         {isCardExpense && (
           <div className="insight" role="note">
             Kartla yaptığın harcamaları ya burada toplam olarak ya da kendi kategorilerinde gir;
-            ikisini birden girme. Kart ekstresi ödemesi gider değildir: kart borcunu Varlık ›
-            Borçlar bölümünden güncelle.
+            ikisini birden girme. Kart ekstresi ödemesi gider değildir: Varlık › Borçlar bölümünde
+            "Ödeme yap" ile borçtan düş.
           </div>
         )}
         <div className="stack">
@@ -231,6 +238,21 @@ export function Monthly() {
             </div>
           )}
 
+          {kind === 'expense' && cards.length > 0 && (
+            <div className="field">
+              <label htmlFor="pay-method">Ödeme yöntemi</label>
+              <select id="pay-method" value={cardId} onChange={(e) => setPayCard(e.target.value)}>
+                <option value="">Nakit / banka</option>
+                {cards.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    Kart: {c.name}
+                  </option>
+                ))}
+              </select>
+              {cardId && <p className="hint">Harcama gider olarak yazılır ve kart borcuna eklenir.</p>}
+            </div>
+          )}
+
           <div className="field">
             <label>Not (opsiyonel)</label>
             <input
@@ -258,6 +280,7 @@ export function Monthly() {
                   <div className="meta">
                     {shortDate(e.date || e.createdAt)}
                     {entryMeta(e) !== '—' ? ` · ${entryMeta(e)}` : e.note ? ` · ${e.note}` : ''}
+                    {e.debtId ? ` · kart: ${cardName(e.debtId) ?? 'silinmiş kart'}` : ''}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>

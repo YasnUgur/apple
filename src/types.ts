@@ -27,6 +27,8 @@ export type FinanceEntry = {
   goldType?: GoldType
   quantity?: number
   unitPrice?: number
+  /** Kartla yapılan giderde kartın (kredi_karti borcu) kimliği; kart borcunu artırır. */
+  debtId?: string
 }
 
 export type Asset = {

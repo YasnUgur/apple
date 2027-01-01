@@ -103,7 +103,9 @@ export function Assets() {
 }
 
 function Debts() {
-  const { data, addDebt, updateDebt, removeDebt } = useStore()
+  const { data, addDebt, updateDebt, removeDebt, payDebt } = useStore()
+  const [payingId, setPayingId] = useState<string | null>(null)
+  const [payAmount, setPayAmount] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [type, setType] = useState<DebtType>('kredi_karti')
   const [name, setName] = useState('')
@@ -126,6 +128,14 @@ function Debts() {
     setDueDate(d.dueDate ?? '')
   }
 
+  const submitPayment = (d: Debt) => {
+    const n = parseAmount(payAmount)
+    if (!Number.isFinite(n) || n <= 0) return
+    payDebt(d.id, n)
+    setPayingId(null)
+    setPayAmount('')
+  }
+
   const submit = () => {
     const n = parseAmount(amount)
     if (!name.trim() || !Number.isFinite(n) || n < 0) return
@@ -140,8 +150,8 @@ function Debts() {
       <section className="panel">
         <h2>{editingId ? 'Borcu güncelle' : 'Borç ekle'}</h2>
         <p className="sub">
-          Kredi kartı, kredi veya taksit borcunun kalan tutarını gir. Ödeme yaptıkça tutarı güncelle;
-          ödeme gider olarak ayrıca yazılmaz.
+          Kredi kartı, kredi veya taksit borcunun kalan tutarını gir. Kartla yaptığın giderler kart
+          borcuna kendiliğinden eklenir; ödeme yapınca "Ödeme yap" ile düş. Ödeme gider olarak yazılmaz.
         </p>
         <div className="stack">
           <div className="field">
@@ -196,7 +206,8 @@ function Debts() {
         ) : (
           <div className="list">
             {data.debts.map((d) => (
-              <div className="row" key={d.id}>
+              <div className="row-wrap debt-card" key={d.id}>
+              <div className="debt-head">
                 <div>
                   <div className="title">{d.name}</div>
                   <div className="meta">
@@ -204,25 +215,60 @@ function Debts() {
                     {d.dueDate ? ` · son ödeme ${shortDate(d.dueDate)}` : ''}
                   </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <strong className="neg-text">{tl(d.amount)}</strong>
-                  <div>
-                    <button className="btn ghost" type="button" onClick={() => startEdit(d)}>
-                      Düzenle
+                <strong className="neg-text">{tl(d.amount)}</strong>
+              </div>
+              <div className="row-actions">
+                {d.amount > 0 && (
+                  <button
+                    className="btn ghost"
+                    type="button"
+                    onClick={() => {
+                      setPayingId(payingId === d.id ? null : d.id)
+                      setPayAmount('')
+                    }}
+                  >
+                    Ödeme yap
+                  </button>
+                )}
+                <button className="btn ghost" type="button" onClick={() => startEdit(d)}>
+                  Düzenle
+                </button>
+                <button
+                  className="btn ghost"
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm(`"${d.name}" silinsin mi?`)) return
+                    if (editingId === d.id) reset()
+                    if (payingId === d.id) setPayingId(null)
+                    removeDebt(d.id)
+                  }}
+                >
+                  Sil
+                </button>
+              </div>
+              {payingId === d.id && (
+                <div className="pay-form" role="group" aria-label={`${d.name} ödemesi`}>
+                  <div className="field">
+                    <label htmlFor={`pay-${d.id}`}>Ödenen tutar (TL)</label>
+                    <input
+                      id={`pay-${d.id}`}
+                      inputMode="decimal"
+                      value={payAmount}
+                      onChange={(e) => setPayAmount(e.target.value)}
+                      placeholder={toInputValue(d.amount)}
+                    />
+                  </div>
+                  <div className="btn-row">
+                    <button className="btn" type="button" onClick={() => submitPayment(d)}>
+                      Borçtan düş
                     </button>
-                    <button
-                      className="btn ghost"
-                      type="button"
-                      onClick={() => {
-                        if (!window.confirm(`"${d.name}" silinsin mi?`)) return
-                        if (editingId === d.id) reset()
-                        removeDebt(d.id)
-                      }}
-                    >
-                      Sil
+                    <button className="btn secondary" type="button" onClick={() => setPayAmount(toInputValue(d.amount))}>
+                      Tamamı
                     </button>
                   </div>
+                  <p className="hint">Ödeme gider olarak yazılmaz; harcamalar zaten gider olarak kayıtlı.</p>
                 </div>
+              )}
               </div>
             ))}
           </div>

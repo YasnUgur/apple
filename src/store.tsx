@@ -26,6 +26,7 @@ import {
   upsertAsset,
   upsertById,
 } from './storage'
+import { applyEntry, payDebt as payDebtPure, revertEntry } from './entryEffects'
 
 type Store = {
   data: AppData
@@ -39,6 +40,8 @@ type Store = {
   addDebt: (d: Omit<Debt, 'id'>) => void
   updateDebt: (d: Debt) => void
   removeDebt: (id: string) => void
+  /** Borç ödemesi: borcu azaltır, gider yazmaz. */
+  payDebt: (id: string, amount: number) => void
   addOvertime: (o: Omit<OvertimeEntry, 'id' | 'month' | 'paid'>) => void
   removeOvertime: (id: string) => void
   setOvertimePaid: (ids: string[], paid: boolean) => void
@@ -69,52 +72,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         id: uid(),
         createdAt: new Date().toISOString(),
       }
-      let assets = d.assets
-      if (entry.goldType && entry.quantity && entry.quantity > 0) {
-        const existing = assets.find((a) => a.type === entry.goldType)
-        if (existing) {
-          assets = upsertAsset(assets, {
-            ...existing,
-            amount: existing.amount + entry.quantity,
-          })
-        } else {
-          const labels: Record<string, string> = {
-            ceyrek: 'Çeyrek altın',
-            yarim: 'Yarım altın',
-            tam: 'Tam altın',
-            altin: 'Gram altın',
-          }
-          assets = upsertAsset(assets, {
-            id: uid(),
-            type: entry.goldType,
-            name: labels[entry.goldType] ?? 'Altın',
-            amount: entry.quantity,
-          })
-        }
-      }
-      return { ...d, entries: [...d.entries, entry], assets }
+      const { assets, debts } = applyEntry(d, entry, uid)
+      return { ...d, entries: [...d.entries, entry], assets, debts }
     })
   }, [])
 
   const removeEntry = useCallback((id: string) => {
     setData((d) => {
       const entry = d.entries.find((x) => x.id === id)
-      let assets = d.assets
-      if (entry?.goldType && entry.quantity && entry.quantity > 0) {
-        const existing = assets.find((a) => a.type === entry.goldType)
-        if (existing) {
-          const nextQty = existing.amount - entry.quantity
-          if (nextQty <= 0) {
-            assets = assets.filter((a) => a.id !== existing.id)
-          } else {
-            assets = upsertAsset(assets, { ...existing, amount: nextQty })
-          }
-        }
-      }
+      const { assets, debts } = entry ? revertEntry(d, entry) : d
       return {
         ...d,
         entries: d.entries.filter((x) => x.id !== id),
         assets,
+        debts,
       }
     })
   }, [])
@@ -144,6 +115,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const removeDebt = useCallback((id: string) => {
     setData((prev) => ({ ...prev, debts: prev.debts.filter((x) => x.id !== id) }))
+  }, [])
+
+  const payDebt = useCallback((id: string, amount: number) => {
+    setData((prev) => ({ ...prev, debts: payDebtPure(prev.debts, id, amount) }))
   }, [])
 
   const addOvertime = useCallback((o: Omit<OvertimeEntry, 'id' | 'month' | 'paid'>) => {
@@ -201,6 +176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addDebt,
       updateDebt,
       removeDebt,
+      payDebt,
       addOvertime,
       removeOvertime,
       setOvertimePaid,
@@ -221,6 +197,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addDebt,
       updateDebt,
       removeDebt,
+      payDebt,
       addOvertime,
       removeOvertime,
       setOvertimePaid,

@@ -163,3 +163,25 @@ describe('döviz alımı', () => {
     expect(section('Bu ay · Yatırım')).toHaveTextContent('100 USD · kur 47,7 TL')
   })
 })
+
+describe('yedek hatırlatması', () => {
+  it('veri varken hiç yedek yoksa hatırlatır, yedek alınınca kaldırır', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(screen.queryByText(/hiç yedek almadın/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Aylık' }))
+    await user.type(within(section('Gelir ekle')).getByPlaceholderText('0'), '100')
+    await user.click(screen.getByRole('button', { name: 'Gelir ekle' }))
+    await user.click(screen.getByRole('button', { name: 'Özet' }))
+    expect(screen.getByText(/hiç yedek almadın/)).toBeInTheDocument()
+
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await user.click(screen.getByRole('button', { name: 'Yedek al' }))
+    expect(screen.queryByText(/hiç yedek almadın/)).not.toBeInTheDocument()
+    expect(stored().lastBackupAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(screen.getByText(/Son yedek:/)).toBeInTheDocument()
+  })
+})

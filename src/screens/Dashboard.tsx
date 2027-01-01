@@ -18,9 +18,10 @@ import { debtLabels } from '../labels'
 import { useStore } from '../store'
 import { createBackup, parseBackup, todayKey } from '../storage'
 import { shareFileNative } from '../nativeShare'
+import { backupReminder } from '../backupReminder'
 
 export function Dashboard() {
-  const { data, monthKey, setHideNetWorth, replaceData } = useStore()
+  const { data, monthKey, setHideNetWorth, replaceData, markBackup } = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
@@ -38,6 +39,9 @@ export function Dashboard() {
   const portfolio = investmentPortfolioValue(data.assets, data.market)
   const prev = prevMonthKey(monthKey)
   const savePct = pctChange(save, savings(data.entries, prev))
+  const hasData =
+    data.entries.length + data.assets.length + data.debts.length + data.overtime.length > 0
+  const reminder = backupReminder(data.lastBackupAt, todayKey(), hasData)
 
   const downloadBackup = async () => {
     setErr('')
@@ -48,6 +52,7 @@ export function Dashboard() {
 
     try {
       if (await shareFileNative(name, json, 'TUDAR yedek')) {
+        markBackup()
         setMsg('Yedek paylaşıldı / kaydedildi.')
         return
       }
@@ -68,6 +73,7 @@ export function Dashboard() {
     if (nav.canShare?.({ files: [file] })) {
       try {
         await nav.share({ files: [file], title: 'TUDAR yedek' })
+        markBackup()
         setMsg('Yedek paylaşıldı / kaydedildi.')
         return
       } catch {
@@ -81,6 +87,7 @@ export function Dashboard() {
     a.download = name
     a.click()
     URL.revokeObjectURL(url)
+    markBackup()
     setMsg('Yedek dosyası indirildi. Dosyalar’a kaydet.')
   }
 
@@ -193,7 +200,15 @@ export function Dashboard() {
         <h2>Yedek</h2>
         <p className="sub">
           Veriler telefonda tutulur. Ara sıra yedek al; silinirse geri yükle.
+          {data.lastBackupAt ? ` Son yedek: ${shortDate(data.lastBackupAt)}.` : ''}
         </p>
+        {reminder && (
+          <div className="insight" role="status">
+            {reminder.kind === 'never'
+              ? 'Henüz hiç yedek almadın. Telefonun kaybolursa ya da değişirse verilerin yedeksiz kalır.'
+              : `Son yedeğin ${reminder.days} gün önce. Yeni bir yedek almanı öneririz.`}
+          </div>
+        )}
         <div className="btn-row">
           <button className="btn" type="button" onClick={downloadBackup}>
             Yedek al

@@ -59,6 +59,8 @@ type Store = {
   updateMarket: (m: Partial<MarketRates>) => void
   setMarket: (m: MarketRates) => void
   setHideNetWorth: (v: boolean) => void
+  /** Yedek alındı: hatırlatma sayacını sıfırlar. */
+  markBackup: () => void
   replaceData: (next: AppData) => void
 }
 
@@ -197,6 +199,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, hideNetWorth: v }))
   }, [])
 
+  const markBackup = useCallback(() => {
+    setData((d) => ({ ...d, lastBackupAt: todayKey() }))
+  }, [])
+
   const replaceData = useCallback((next: AppData) => {
     setData(next)
   }, [])
@@ -222,6 +228,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateMarket,
       setMarket,
       setHideNetWorth,
+      markBackup,
       replaceData,
     }),
     [
@@ -243,6 +250,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateMarket,
       setMarket,
       setHideNetWorth,
+      markBackup,
       replaceData,
     ],
   )

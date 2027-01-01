@@ -78,3 +78,11 @@ describe('döviz alımı (currency)', () => {
     expect(data.entries.map((x) => x.currency)).toEqual(['usd', undefined, undefined])
   })
 })
+
+describe('son yedek tarihi (lastBackupAt)', () => {
+  it('eski veride yoktur; geçerli tarih korunur, bozuk değer atılır', () => {
+    expect(normalizeData({}).lastBackupAt).toBeUndefined()
+    expect(normalizeData({ lastBackupAt: '2027-01-01' }).lastBackupAt).toBe('2027-01-01')
+    expect(normalizeData({ lastBackupAt: 'dün' }).lastBackupAt).toBeUndefined()
+  })
+})

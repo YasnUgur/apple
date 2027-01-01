@@ -104,6 +104,8 @@ export type AppData = {
   overtimeSettings: OvertimeSettings
   market: MarketRates
   hideNetWorth: boolean
+  /** Son yedek tarihi (YYYY-MM-DD); yedek hatırlatması için. */
+  lastBackupAt?: string
 }
 
 export type TabId = 'dashboard' | 'monthly' | 'overtime' | 'assets' | 'market' | 'analysis'

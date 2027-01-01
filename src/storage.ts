@@ -140,6 +140,8 @@ export function normalizeData(raw: unknown): AppData {
       .filter((o): o is OvertimeEntry => o !== null),
     overtimeSettings: normalizeOvertimeSettings(body.overtimeSettings),
     hideNetWorth: Boolean(body.hideNetWorth),
+    lastBackupAt:
+      typeof body.lastBackupAt === 'string' && DATE_RE.test(body.lastBackupAt) ? body.lastBackupAt : undefined,
   }
 }
 

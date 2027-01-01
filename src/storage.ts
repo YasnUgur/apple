@@ -231,8 +231,20 @@ export function parseBackup(raw: string): AppData {
   return data
 }
 
-export function saveData(data: AppData): void {
-  localStorage.setItem(KEY, JSON.stringify(data))
+/** Kaydedilen JSON'u döner (native kopya için aynı metin kullanılır). */
+export function saveData(data: AppData): string {
+  const json = JSON.stringify(data)
+  localStorage.setItem(KEY, json)
+  return json
+}
+
+/** Tarayıcı depolamasında daha önce kaydedilmiş veri var mı? */
+export function hasStoredData(): boolean {
+  try {
+    return localStorage.getItem(KEY) !== null
+  } catch {
+    return false
+  }
 }
 
 export function uid(): string {

@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -18,8 +19,10 @@ import type {
 } from './types'
 import {
   currentMonthKey,
+  hasStoredData,
   loadData,
   monthFromDate,
+  normalizeData,
   saveData,
   todayKey,
   uid,
@@ -27,6 +30,13 @@ import {
   upsertById,
 } from './storage'
 import { applyEntry, payDebt as payDebtPure, revertEntry } from './entryEffects'
+import {
+  flushNativeCopy,
+  mirrorToNative,
+  pickRestore,
+  readNativeCopy,
+  requestPersistentStorage,
+} from './persistence'
 
 type Store = {
   data: AppData
@@ -55,12 +65,40 @@ type Store = {
 const Ctx = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  // İlk çizimde (efektlerden önce) okunur: tarayıcı depolaması boş mu açıldı?
+  const [localHadData] = useState(hasStoredData)
   const [data, setData] = useState<AppData>(() => loadData())
   const [monthKey, setMonthKey] = useState(currentMonthKey)
+  // Boş açılışta dosyadaki kopya okunmadan üzerine yazılmaz.
+  const restoreChecked = useRef(localHadData)
 
   useEffect(() => {
-    saveData(data)
+    void requestPersistentStorage()
+    if (localHadData) return
+    let cancelled = false
+    void readNativeCopy().then((raw) => {
+      if (cancelled) return
+      const restored = pickRestore(false, raw)
+      restoreChecked.current = true
+      if (restored) setData(normalizeData(restored))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [localHadData])
+
+  useEffect(() => {
+    const json = saveData(data)
+    if (restoreChecked.current) mirrorToNative(json)
   }, [data])
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') void flushNativeCopy()
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [])
 
   const addEntry = useCallback((e: Omit<FinanceEntry, 'id' | 'createdAt'>) => {
     setData((d) => {

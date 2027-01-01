@@ -11,6 +11,7 @@ vi.mock('@capacitor/filesystem', () => ({
       files.set(path, data)
       return { uri: path }
     }),
+    readdir: vi.fn(async () => ({ files: [...files.keys()].map((name) => ({ name })) })),
     readFile: vi.fn(async ({ path }: { path: string }) => {
       if (!files.has(path)) throw new Error('File does not exist')
       return { data: files.get(path) }

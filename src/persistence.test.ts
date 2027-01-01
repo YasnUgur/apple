@@ -16,8 +16,10 @@ const readFile = vi.hoisted(() =>
 )
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.value } }))
+const readdir = vi.hoisted(() => vi.fn(async () => ({ files: [...files.keys()].map((name) => ({ name })) })))
+
 vi.mock('@capacitor/filesystem', () => ({
-  Filesystem: { writeFile, readFile },
+  Filesystem: { writeFile, readFile, readdir },
   Directory: { Library: 'LIBRARY' },
   Encoding: { UTF8: 'utf8' },
 }))
@@ -46,8 +48,10 @@ describe('native veri kopyası', () => {
     await expect(readNativeCopy()).resolves.toBe('{"a":1}')
   })
 
-  it('dosya yoksa null döner; web tarayıcısında hiçbir şey yapmaz', async () => {
+  it('dosya yoksa okumaya çalışmadan null döner; web tarayıcısında hiçbir şey yapmaz', async () => {
+    readFile.mockClear()
     await expect(readNativeCopy()).resolves.toBeNull()
+    expect(readFile).not.toHaveBeenCalled()
     native.value = false
     await expect(writeNativeCopy('{}')).resolves.toBe(false)
     await expect(readNativeCopy()).resolves.toBeNull()

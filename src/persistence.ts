@@ -40,10 +40,13 @@ export async function readNativeCopy(): Promise<string | null> {
   if (!Capacitor.isNativePlatform()) return null
   try {
     const { Filesystem, Directory, Encoding } = await fs()
+    // Önce var mı bak: olmayan dosyayı okumak Capacitor'ın loguna hata satırı düşürür.
+    const { files } = await Filesystem.readdir({ path: '', directory: Directory.Library })
+    if (!files.some((f) => f.name === NATIVE_FILE)) return null
     const { data } = await Filesystem.readFile({ path: NATIVE_FILE, directory: Directory.Library, encoding: Encoding.UTF8 })
     return typeof data === 'string' && data ? data : null
   } catch {
-    return null // dosya henüz yok
+    return null
   }
 }
 

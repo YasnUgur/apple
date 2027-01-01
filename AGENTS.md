@@ -20,7 +20,14 @@ Expo / React Native kullanılmıyor.
 - `.github/workflows/ios.yml`: PR'da derleyip imzalar (yükleme yok); `main`'e push ve elle
   çalıştırmada TestFlight'a yükler. İmzalama Xcode otomatik imzalaması + App Store Connect API
   anahtarıyla bulutta yapılır; repoda sertifika veya profil dosyası tutulmaz.
-- Secret'lar: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`. Değerleri loglara basılmaz.
+- Secret'lar: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `IPHONE_UDID`. Değerleri loglara basılmaz.
+- `.github/workflows/ios-adhoc.yml`: TestFlight'ı beklemeden test iPhone'una kurulum. `IPHONE_UDID`'deki cihazı
+  kaydeder, Ad Hoc imzalar, `.ipa` ve manifesti `adhoc` Release'ine koyar (Safari'den itms-services ile kurulur).
+  Elle çalıştırılır (workflow_dispatch).
+- Uygulamanın kendi native eklentileri `ios/App/App/CapacitorView.swift` içindedir (`TudarBridgeViewController`
+  kaydeder). Şu an: `AppLockPlugin` (Face ID / cihaz şifresi, LocalAuthentication). Yeni dosya eklemek
+  `project.pbxproj` düzenlemesi ister; küçük eklentiler bu dosyaya yazılır. Topluluk eklentisi eklemeden önce
+  `Package.swift`'in yerel `capacitor-ios` kopyasına bağlandığı kontrol edilir.
 - `ios/App/App/public`, `capacitor.config.json` ve `CapApp-SPM/symlinks` derlemede üretilir, repoya girmez.
 
 Bir değişikliği bitmiş saymadan önce lint, typecheck, test ve e2e geçmeli. CI aynı adımları çalıştırır;
@@ -33,6 +40,10 @@ Bir değişikliği bitmiş saymadan önce lint, typecheck, test ve e2e geçmeli.
   FIFO portföy). Ekranlar M2/M3'te bu pakete taşınana kadar mevcut ekranlar `src/calc.ts` kullanır.
   `src/finance/` için kapsam eşiği %95'tir (`npm run coverage`, CI'da da çalışır).
 - Para tutarlarında ondalıklı sayıyla toplama yapılmaz; `src/finance/money.ts` kullanılır.
+- Kayıtların varlık ve borçlara etkisi (altın/döviz alımı, kartla harcama, borç ödemesi) `src/entryEffects.ts`
+  içindeki saf fonksiyonlardadır; store yalnızca bunları çağırır.
+- Veri iOS'ta ayrıca `Library/tudar-veri.json` dosyasına yazılır (`src/persistence.ts`); localStorage boş
+  açılırsa oradan geri yüklenir. Olmayan dosyayı okumak simülatör kontrolünde hata sayılır; önce varlığına bakılır.
 - Hesaplama kuralları: varlık alımı gider değildir; kartla harcama giderdir; kart borcu ödemesi
   ikinci kez gider oluşturmaz; net varlık = varlıklar − borçlar; aynı hareket iki kez sayılmaz.
 - Kullanıcıdan gelen tutarlar `parseAmount` ile okunur (Türkçe "1.234,56" desteklenir);

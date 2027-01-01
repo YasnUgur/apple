@@ -1,22 +1,26 @@
 import { roundHalfAwayFromZero } from './finance/money'
-import type { Asset, Debt, FinanceEntry, GoldType } from './types'
+import type { Asset, CurrencyType, Debt, FinanceEntry, GoldType } from './types'
 
 /**
  * Bir kaydın varlıklara ve borçlara etkisi. Saf fonksiyonlardır: ekranlar ve store
  * hesap yapmaz, yalnızca bunları çağırır.
  *
  * Kurallar (AGENTS.md):
- * - Altın alımı gider değildir; yatırım kaydıdır ve aynı türdeki altın varlığını artırır.
+ * - Altın ve döviz alımı gider değildir; yatırım kaydıdır ve aynı türdeki varlığı artırır.
  * - Kartla harcama giderdir; ayrıca seçilen kartın borcunu artırır.
  * - Kart borcu ödemesi ikinci kez gider oluşturmaz; yalnızca borcu azaltır (payDebt).
  */
 export type Holdings = { assets: Asset[]; debts: Debt[] }
 
-const goldAssetNames: Record<GoldType, string> = {
+type UnitType = GoldType | CurrencyType
+
+const unitAssetNames: Record<UnitType, string> = {
   altin: 'Gram altın',
   ceyrek: 'Çeyrek altın',
   yarim: 'Yarım altın',
   tam: 'Tam altın',
+  usd: 'Dolar',
+  eur: 'Euro',
 }
 
 /** TL tutarını kuruşa yuvarlar (0,1 + 0,2 türü kayan nokta hatalarına karşı). */
@@ -29,19 +33,23 @@ export function roundQty(n: number): number {
   return roundHalfAwayFromZero(n * 10_000) / 10_000
 }
 
-function isGoldBuy(e: FinanceEntry): e is FinanceEntry & { goldType: GoldType; quantity: number } {
-  return e.kind === 'investment' && Boolean(e.goldType) && (e.quantity ?? 0) > 0
+/** Altın veya döviz alımıysa varlık türü ve miktarı; değilse null. */
+function unitBuy(e: FinanceEntry): { type: UnitType; quantity: number } | null {
+  const type = e.goldType ?? e.currency
+  const quantity = e.quantity ?? 0
+  if (e.kind !== 'investment' || !type || !(quantity > 0)) return null
+  return { type, quantity }
 }
 
 function isCardExpense(e: FinanceEntry): e is FinanceEntry & { debtId: string } {
   return e.kind === 'expense' && typeof e.debtId === 'string' && e.amount > 0
 }
 
-function changeGold(assets: Asset[], type: GoldType, delta: number, newId: () => string): Asset[] {
+function changeUnits(assets: Asset[], type: UnitType, delta: number, newId: () => string): Asset[] {
   const existing = assets.find((a) => a.type === type)
   if (!existing) {
     if (delta <= 0) return assets
-    return [...assets, { id: newId(), type, name: goldAssetNames[type], amount: roundQty(delta) }]
+    return [...assets, { id: newId(), type, name: unitAssetNames[type], amount: roundQty(delta) }]
   }
   const amount = roundQty(existing.amount + delta)
   if (amount <= 0) return assets.filter((a) => a.id !== existing.id)
@@ -54,11 +62,10 @@ function changeDebt(debts: Debt[], debtId: string, delta: number): Debt[] {
   )
 }
 
-/** Yeni kaydın etkisini uygular: altın alımı varlığı, kartla harcama kart borcunu artırır. */
+/** Yeni kaydın etkisini uygular: altın/döviz alımı varlığı, kartla harcama kart borcunu artırır. */
 export function applyEntry(h: Holdings, entry: FinanceEntry, newId: () => string): Holdings {
-  if (isGoldBuy(entry)) {
-    return { ...h, assets: changeGold(h.assets, entry.goldType, entry.quantity, newId) }
-  }
+  const buy = unitBuy(entry)
+  if (buy) return { ...h, assets: changeUnits(h.assets, buy.type, buy.quantity, newId) }
   if (isCardExpense(entry)) {
     return { ...h, debts: changeDebt(h.debts, entry.debtId, entry.amount) }
   }
@@ -67,9 +74,8 @@ export function applyEntry(h: Holdings, entry: FinanceEntry, newId: () => string
 
 /** Silinen kaydın etkisini geri alır. Varlık sıfıra inerse listeden kalkar; borç sıfırın altına inmez. */
 export function revertEntry(h: Holdings, entry: FinanceEntry): Holdings {
-  if (isGoldBuy(entry)) {
-    return { ...h, assets: changeGold(h.assets, entry.goldType, -entry.quantity, () => '') }
-  }
+  const buy = unitBuy(entry)
+  if (buy) return { ...h, assets: changeUnits(h.assets, buy.type, -buy.quantity, () => '') }
   if (isCardExpense(entry)) {
     return { ...h, debts: changeDebt(h.debts, entry.debtId, -entry.amount) }
   }

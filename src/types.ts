@@ -13,6 +13,8 @@ export type AssetType =
 
 export type GoldType = 'altin' | 'ceyrek' | 'yarim' | 'tam'
 
+export type CurrencyType = 'usd' | 'eur'
+
 export type EntryKind = 'income' | 'expense' | 'investment'
 
 export type FinanceEntry = {
@@ -25,6 +27,8 @@ export type FinanceEntry = {
   note: string
   createdAt: string
   goldType?: GoldType
+  /** Döviz alımında para birimi; miktar (quantity) ve kur (unitPrice) ile birlikte. */
+  currency?: CurrencyType
   quantity?: number
   unitPrice?: number
   /** Kartla yapılan giderde kartın (kredi_karti borcu) kimliği; kart borcunu artırır. */

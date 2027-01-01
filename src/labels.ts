@@ -1,4 +1,4 @@
-import type { AssetType, DebtType, EntryKind, FinanceEntry, GoldType } from './types'
+import type { AssetType, CurrencyType, DebtType, EntryKind, FinanceEntry, GoldType } from './types'
 
 export const assetLabels: Record<AssetType, string> = {
   banka: 'Banka',
@@ -49,6 +49,16 @@ export const goldUnits: Record<GoldType, string> = {
   altin: 'gr',
 }
 
+export const currencyLabels: Record<CurrencyType, string> = {
+  usd: 'Amerikan doları (USD)',
+  eur: 'Euro (EUR)',
+}
+
+export const currencyUnits: Record<CurrencyType, string> = {
+  usd: 'USD',
+  eur: 'EUR',
+}
+
 export const incomeCategories = ['Maaş', 'Ek gelir', 'Kira geliri', 'Diğer'] as const
 export const expenseCategories = [
   'Kredi kartı',
@@ -83,6 +93,9 @@ export function categoriesFor(kind: EntryKind): readonly string[] {
 export function entryMeta(e: FinanceEntry): string {
   if (e.goldType && e.quantity != null && e.unitPrice != null) {
     return `${e.quantity} ${goldUnits[e.goldType]} · birim ${e.unitPrice.toLocaleString('tr-TR')} TL`
+  }
+  if (e.currency && e.quantity != null && e.unitPrice != null) {
+    return `${e.quantity.toLocaleString('tr-TR')} ${currencyUnits[e.currency]} · kur ${e.unitPrice.toLocaleString('tr-TR')} TL`
   }
   return e.note || '—'
 }

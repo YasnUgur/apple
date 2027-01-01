@@ -8,6 +8,8 @@ import {
 import { parseAmount, shortDate, tl } from '../format'
 import {
   categoriesFor,
+  currencyLabels,
+  currencyUnits,
   entryMeta,
   goldLabels,
   goldUnits,
@@ -15,16 +17,18 @@ import {
 } from '../labels'
 import { useStore } from '../store'
 import { monthFromDate, todayKey } from '../storage'
-import { cardDebts } from '../entryEffects'
-import type { EntryKind, GoldType } from '../types'
+import { cardDebts, roundTl } from '../entryEffects'
+import type { CurrencyType, EntryKind, GoldType } from '../types'
 
 const goldTypes = Object.keys(goldLabels) as GoldType[]
+const currencyTypes = Object.keys(currencyLabels) as CurrencyType[]
 
 export function Monthly() {
   const { data, monthKey, setMonthKey, addEntry, removeEntry } = useStore()
   const [kind, setKind] = useState<EntryKind>('income')
   const [category, setCategory] = useState<string>(categoriesFor('income')[0])
   const [goldType, setGoldType] = useState<GoldType>('ceyrek')
+  const [currency, setCurrency] = useState<CurrencyType>('usd')
   const [quantity, setQuantity] = useState('1')
   const [unitPrice, setUnitPrice] = useState('')
   const [amount, setAmount] = useState('')
@@ -40,13 +44,15 @@ export function Monthly() {
 
   const cats = categoriesFor(kind)
   const isGoldInvest = kind === 'investment' && category === 'Altın'
+  const isFxInvest = kind === 'investment' && category === 'Döviz'
+  const isUnitInvest = isGoldInvest || isFxInvest
   const isCardExpense = kind === 'expense' && category === 'Kredi kartı'
   const cards = cardDebts(data.debts)
   const cardId = kind === 'expense' && cards.some((c) => c.id === payCard) ? payCard : ''
   const cardName = (id?: string) => data.debts.find((d) => d.id === id)?.name
   const qty = parseAmount(quantity) || 0
   const price = parseAmount(unitPrice) || 0
-  const goldTotal = qty > 0 && price > 0 ? qty * price : 0
+  const unitTotal = qty > 0 && price > 0 ? roundTl(qty * price) : 0
 
   const list = useMemo(
     () =>
@@ -71,20 +77,20 @@ export function Monthly() {
     const entryDate = date || todayKey()
     const entryMonth = monthFromDate(entryDate)
 
-    if (isGoldInvest) {
+    if (isUnitInvest) {
       if (qty <= 0 || price <= 0) return
       addEntry({
         month: entryMonth,
         date: entryDate,
         kind: 'investment',
-        category: goldLabels[goldType],
-        amount: goldTotal,
+        category: isGoldInvest ? goldLabels[goldType] : 'Döviz',
+        amount: unitTotal,
         note: note.trim(),
-        goldType,
+        ...(isGoldInvest ? { goldType } : { currency }),
         quantity: qty,
         unitPrice: price,
       })
-      setQuantity('1')
+      setQuantity(isGoldInvest ? '1' : '')
       setUnitPrice('')
       setNote('')
       return
@@ -162,7 +168,9 @@ export function Monthly() {
         <p className="sub">
           {isGoldInvest
             ? 'Tarih, altın türü, adet ve alış fiyatını gir.'
-            : 'Tarih ve tutarla tek kayıt ekle.'}
+            : isFxInvest
+              ? 'Tarih, para birimi, miktar ve alış kurunu gir. Varlıklarına eklenir.'
+              : 'Tarih ve tutarla tek kayıt ekle.'}
         </p>
         {isCardExpense && (
           <div className="insight" role="note">
@@ -178,8 +186,8 @@ export function Monthly() {
           </div>
 
           <div className="field">
-            <label>Kategori</label>
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <label htmlFor="entry-category">Kategori</label>
+            <select id="entry-category" value={category} onChange={(e) => setCategory(e.target.value)}>
               {cats.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -188,42 +196,69 @@ export function Monthly() {
             </select>
           </div>
 
-          {isGoldInvest ? (
+          {isUnitInvest ? (
             <>
+              {isGoldInvest ? (
+                <div className="field">
+                  <label>Altın türü</label>
+                  <select
+                    value={goldType}
+                    onChange={(e) => setGoldType(e.target.value as GoldType)}
+                  >
+                    {goldTypes.map((t) => (
+                      <option key={t} value={t}>
+                        {goldLabels[t]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="field">
+                  <label htmlFor="fx-currency">Para birimi</label>
+                  <select
+                    id="fx-currency"
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value as CurrencyType)}
+                  >
+                    {currencyTypes.map((t) => (
+                      <option key={t} value={t}>
+                        {currencyLabels[t]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="field">
-                <label>Altın türü</label>
-                <select
-                  value={goldType}
-                  onChange={(e) => setGoldType(e.target.value as GoldType)}
-                >
-                  {goldTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {goldLabels[t]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label>Miktar ({goldUnits[goldType]})</label>
+                <label htmlFor="unit-qty">
+                  Miktar ({isGoldInvest ? goldUnits[goldType] : currencyUnits[currency]})
+                </label>
                 <input
+                  id="unit-qty"
                   inputMode="decimal"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
-                  placeholder="1"
+                  placeholder={isGoldInvest ? '1' : '100'}
                 />
               </div>
               <div className="field">
-                <label>Alış fiyatı / birim (TL)</label>
+                <label htmlFor="unit-price">
+                  {isGoldInvest ? 'Alış fiyatı / birim (TL)' : 'Alış kuru (TL)'}
+                </label>
                 <input
+                  id="unit-price"
                   inputMode="decimal"
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
-                  placeholder="Örn. 10.900"
+                  placeholder={
+                    isGoldInvest
+                      ? 'Örn. 10.900'
+                      : `Örn. ${(currency === 'usd' ? data.market.usd : data.market.eur).toLocaleString('tr-TR')}`
+                  }
                 />
               </div>
               <div className="metric">
                 <div className="label">Toplam tutar</div>
-                <div className="value">{tl(goldTotal)}</div>
+                <div className="value">{tl(unitTotal)}</div>
               </div>
             </>
           ) : (

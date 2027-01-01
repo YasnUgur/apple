@@ -141,3 +141,25 @@ describe('kart borcu akışı', () => {
     expect(stored().entries).toEqual([])
   })
 })
+
+describe('döviz alımı', () => {
+  it('dolar alımı yatırım olarak kaydedilir ve varlıklara eklenir', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Aylık' }))
+    await user.click(screen.getByRole('button', { name: 'Yatırım' }))
+    const form = section('Yatırım ekle')
+    await user.selectOptions(within(form).getByLabelText('Kategori'), 'Döviz')
+    await user.selectOptions(within(form).getByLabelText('Para birimi'), 'Amerikan doları (USD)')
+    await user.clear(within(form).getByLabelText('Miktar (USD)'))
+    await user.type(within(form).getByLabelText('Miktar (USD)'), '100')
+    await user.type(within(form).getByLabelText('Alış kuru (TL)'), '47,70')
+    await user.click(screen.getByRole('button', { name: 'Yatırım ekle' }))
+
+    const s = stored()
+    expect(s.entries).toHaveLength(1)
+    expect(s.entries[0]).toMatchObject({ kind: 'investment', category: 'Döviz', currency: 'usd', quantity: 100, unitPrice: 47.7, amount: 4770 })
+    expect(s.assets).toEqual([expect.objectContaining({ type: 'usd', name: 'Dolar', amount: 100 })])
+    expect(section('Bu ay · Yatırım')).toHaveTextContent('100 USD · kur 47,7 TL')
+  })
+})

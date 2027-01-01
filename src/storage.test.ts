@@ -70,3 +70,11 @@ describe('kart bağlantısı (debtId)', () => {
     expect('debtId' in data.entries[0]).toBe(false)
   })
 })
+
+describe('döviz alımı (currency)', () => {
+  it('geçerli para birimi korunur, bilinmeyen değer atılır', () => {
+    const e = { month: '2027-01', date: '2027-01-02', kind: 'investment', category: 'Döviz', amount: 10, note: '', createdAt: '' }
+    const data = normalizeData({ entries: [{ ...e, id: 'a', currency: 'usd' }, { ...e, id: 'b', currency: 'gbp' }, { ...e, id: 'c' }] })
+    expect(data.entries.map((x) => x.currency)).toEqual(['usd', undefined, undefined])
+  })
+})

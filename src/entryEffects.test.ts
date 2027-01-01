@@ -94,3 +94,26 @@ describe('borç ödemesi', () => {
     expect(cardDebts(debts).map((d) => d.id)).toEqual(['k'])
   })
 })
+
+describe('döviz alımı', () => {
+  const usd = (q: number) =>
+    base({ kind: 'investment', category: 'Döviz', currency: 'usd', quantity: q, unitPrice: 47.7, amount: q * 47.7 })
+
+  it('dolar varlığını oluşturur ve artırır; silinince geri alır', () => {
+    const newId = ids()
+    const h = applyEntry(applyEntry(empty, usd(100), newId), usd(50.5), newId)
+    expect(h.assets).toEqual([{ id: 'id1', type: 'usd', name: 'Dolar', amount: 150.5 }])
+    expect(revertEntry(h, usd(150.5)).assets).toEqual([])
+  })
+
+  it('euro ve dolar ayrı varlıklardır', () => {
+    const eur = base({ kind: 'investment', currency: 'eur', quantity: 10, unitPrice: 55, amount: 550 })
+    const h = applyEntry(applyEntry(empty, usd(1), ids()), eur, ids())
+    expect(h.assets.map((a) => [a.type, a.amount])).toEqual([['usd', 1], ['eur', 10]])
+  })
+
+  it('miktarı olmayan eski döviz kaydı varlığa dokunmaz', () => {
+    const old = base({ kind: 'investment', category: 'Döviz', amount: 1000 })
+    expect(applyEntry(empty, old, ids())).toBe(empty)
+  })
+})

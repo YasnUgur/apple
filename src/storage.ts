@@ -119,10 +119,11 @@ export function normalizeData(raw: unknown): AppData {
     market: { ...defaultMarket(), ...body.market },
     entries: (body.entries?.length ? body.entries : fromMonths).map((e) => {
       const date = entryDate(e)
-      const { debtId, ...rest } = e
+      const { debtId, currency, ...rest } = e
       return {
         ...rest,
         ...(typeof debtId === 'string' && debtId ? { debtId } : {}),
+        ...(currency === 'usd' || currency === 'eur' ? { currency } : {}),
         date,
         month: e.month || monthFromDate(date),
         note: e.note ?? '',
